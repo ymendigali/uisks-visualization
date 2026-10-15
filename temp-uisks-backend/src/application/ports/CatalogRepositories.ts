@@ -39,6 +39,8 @@ export type EmployeeListFilters = {
   minHIndex?: number;
   maxHIndex?: number;
   q?: string;
+  // "hindex_desc" (default), "hindex_asc", "name_asc", "name_desc"
+  sort?: string;
 } & PaginationInput;
 
 export type PublicationListFilters = {

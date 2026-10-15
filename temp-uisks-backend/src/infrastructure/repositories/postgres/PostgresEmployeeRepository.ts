@@ -189,6 +189,38 @@ const toOptionalNumber = (value: string | null): number | null => {
   return Number(text);
 };
 
+// Whole-list sorting (before pagination). Employees without a Scopus H-index always go
+// last; the default "hindex_desc" matches the SQL order of listAll.
+const hasCyrillicName = (name: string): boolean => /^[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(name.trim());
+// Cyrillic names first (as in the default list), then Latin; direction applies within each group.
+const compareNames = (a: Employee, b: Employee, direction: 1 | -1 = 1): number =>
+  Number(hasCyrillicName(b.name)) - Number(hasCyrillicName(a.name)) ||
+  direction * a.name.localeCompare(b.name, "ru", { sensitivity: "base" });
+
+const sortEmployees = (employees: Employee[], sort?: string): Employee[] => {
+  const scopus = (employee: Employee): number | undefined => {
+    const value = employee.metrics["hIndexScopus"];
+    return typeof value === "number" ? value : undefined;
+  };
+  switch (sort) {
+    case "name_asc":
+      return [...employees].sort((a, b) => compareNames(a, b));
+    case "name_desc":
+      return [...employees].sort((a, b) => compareNames(a, b, -1));
+    case "hindex_asc":
+      return [...employees].sort((a, b) => {
+        const left = scopus(a);
+        const right = scopus(b);
+        if (left === undefined || right === undefined) {
+          return Number(left === undefined) - Number(right === undefined) || compareNames(a, b);
+        }
+        return left - right || compareNames(a, b);
+      });
+    default:
+      return employees;
+  }
+};
+
 export class PostgresEmployeeRepository implements EmployeeRepository {
   private readonly localEmployees = new Map<string, Employee>();
   private readonly deletedEmployeeIds = new Set<string>();
@@ -202,7 +234,7 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
   }
 
   async list(filters: EmployeeListFilters): Promise<PaginatedResult<Employee>> {
-    const allEmployees = await this.listAll(filters);
+    const allEmployees = sortEmployees(await this.listAll(filters), filters.sort);
     return paginateArray(allEmployees, filters);
   }
 

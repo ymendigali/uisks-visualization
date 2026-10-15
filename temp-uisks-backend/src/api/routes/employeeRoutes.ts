@@ -40,6 +40,7 @@ export const buildEmployeeRoutes = (
         minHIndex: Number.isFinite(minHIndexRaw) ? minHIndexRaw : undefined,
         maxHIndex: Number.isFinite(maxHIndexRaw) ? maxHIndexRaw : undefined,
         q: req.query.q?.toString() ?? req.query.searchTerm?.toString(),
+        sort: req.query.sort?.toString(),
         ...pagination
       });
       res.status(200).json(employees);
