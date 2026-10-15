@@ -38,7 +38,7 @@ interface Project {
 	endYear: number;
 }
 
-const YEAR_RANGE = { min: 2021, max: 2028 } as const;
+const YEAR_RANGE = { min: 2022, max: 2028 } as const;
 const PAGE_LIMIT = 20;
 const DEFAULT_FILTERS: FilterState = {
 	search: '',
@@ -281,7 +281,6 @@ const ProjectsPage: React.FC = () => {
 			completed: t('projects_status_completed'),
 			suspended: t('projects_status_suspended'),
 			draft: t('projects_status_draft'),
-			in_progress: t('projects_status_in_progress'),
 		}),
 		[t],
 	);
@@ -396,9 +395,7 @@ const ProjectsPage: React.FC = () => {
 	);
 	const statusOptions = useMemo(() => {
 		const backendStatuses = projectFilters?.status.length ? projectFilters.status : Object.keys(statusLabels);
-		// "in_progress" — новый статус, добавленный вручную: под него ещё нет проектов в базе,
-		// но пункт должен быть в списке независимо от того, что вернул backend.
-		return ['all', ...new Set([...backendStatuses, 'in_progress'])];
+		return ['all', ...new Set(backendStatuses)];
 	}, [projectFilters?.status, statusLabels]);
 	const hasRealTrlData = Boolean(projectFilters?.trl.length);
 	const trlOptions = useMemo<(TrlLevel | 'all')[]>(() => {

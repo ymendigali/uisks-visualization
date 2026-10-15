@@ -274,6 +274,7 @@ export const employeesApi = {
     minHIndex?: number;
     maxHIndex?: number;
     q?: string;
+    sort?: string;
     page?: number;
     limit?: number;
   }, signal?: AbortSignal) {

@@ -74,7 +74,11 @@ interface EmployeeFilters {
   mrnti: MRNTIType;
   classifier: ClassifierType;
   regionId: RegionId | 'all';
+  // Whole-list order from the backend; applied immediately, kept with the other filters.
+  sort: EmployeeSort;
 }
+
+type EmployeeSort = 'hindex_desc' | 'hindex_asc' | 'name_asc' | 'name_desc';
 
 interface SortState {
   key: keyof Employee | '';
@@ -145,7 +149,41 @@ const createInitialFilters = (): EmployeeFilters => ({
   mrnti: 'all',
   classifier: 'all',
   regionId: 'all',
+  sort: 'hindex_desc',
 });
+
+// Session-scoped (cleared when the tab closes) so filters survive Список → Профиль → Список.
+const EMPLOYEES_STATE_KEY = 'employees-page-state';
+
+interface SavedEmployeesState {
+  filters: EmployeeFilters;
+  appliedFilters: EmployeeFilters;
+  currentPage: number;
+}
+
+const loadSavedEmployeesState = (): SavedEmployeesState | null => {
+  try {
+    const raw = sessionStorage.getItem(EMPLOYEES_STATE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedEmployeesState>;
+    // Merge over defaults so state saved by an older version (missing fields) still loads.
+    return {
+      filters: { ...createInitialFilters(), ...parsed.filters },
+      appliedFilters: { ...createInitialFilters(), ...parsed.appliedFilters },
+      currentPage: Number.isFinite(parsed.currentPage) && (parsed.currentPage ?? 0) > 0 ? Number(parsed.currentPage) : 1,
+    };
+  } catch {
+    return null;
+  }
+};
+
+const saveEmployeesState = (state: SavedEmployeesState) => {
+  try {
+    sessionStorage.setItem(EMPLOYEES_STATE_KEY, JSON.stringify(state));
+  } catch {
+    /* storage unavailable (private mode, quota) — filters just won't persist */
+  }
+};
 
 const asStringMetric = (value: unknown, fallback = 'all'): string => (typeof value === 'string' && value ? value : fallback);
 
@@ -192,10 +230,17 @@ const toEmployee = (item: BackendEmployee): Employee => {
 const EmployeesPage: React.FC = () => {
   const { selectedRegionId, regions } = useLocalRegionSelection();
   const { t, i18n } = useTranslation();
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => loadSavedEmployeesState()?.currentPage ?? 1);
   
-  const [filters, setFilters] = useState<EmployeeFilters>(() => createInitialFilters());
-  const [appliedFilters, setAppliedFilters] = useState<EmployeeFilters>(() => createInitialFilters());
+  const [filters, setFilters] = useState<EmployeeFilters>(() => loadSavedEmployeesState()?.filters ?? createInitialFilters());
+  const [appliedFilters, setAppliedFilters] = useState<EmployeeFilters>(
+    () => loadSavedEmployeesState()?.appliedFilters ?? createInitialFilters(),
+  );
+
+  // Keep filters (citizenship and the rest) and the page while the user opens a profile and comes back.
+  useEffect(() => {
+    saveEmployeesState({ filters, appliedFilters, currentPage });
+  }, [filters, appliedFilters, currentPage]);
   
   // No client-side sort by default: the backend lists employees with a Scopus H-index first.
   const [sort, setSort] = useState<SortState>({ key: '', direction: '' });
@@ -309,12 +354,19 @@ const EmployeesPage: React.FC = () => {
     [employeeFiltersMeta?.mrnti],
   );
 
+  // Stored values are "руководитель" / "исполнитель"; the lead role is listed first.
   const allProjectRoles = useMemo(
-    () => (employeeFilters?.projectRole.length
+    () => [...(employeeFilters?.projectRole.length
       ? employeeFilters.projectRole
-      : Array.from(new Set(employeesData.map((employee) => employee.projectRole))).sort()),
+      : Array.from(new Set(employeesData.map((employee) => employee.projectRole))))]
+      .sort((a, b) => Number(/исполн/i.test(a)) - Number(/исполн/i.test(b))),
     [employeeFilters?.projectRole, employeesData],
   );
+  const projectRoleLabel = (role: string): string => {
+    if (/руковод/i.test(role)) return t('project_role_lead');
+    if (/исполн/i.test(role)) return t('project_role_member');
+    return role;
+  };
 
   const employeesAvailableCounts = useMemo(
     () => ({
@@ -342,25 +394,26 @@ const EmployeesPage: React.FC = () => {
     ],
   );
 
+  // Clamp only once data is loaded: before that totalPages is a placeholder (1) and would
+  // throw a restored page (e.g. 2 after returning from a profile) back to page 1.
   useEffect(() => {
-    setCurrentPage(1);
-  }, [appliedFilters.degree, appliedFilters.hIndexGroup, appliedFilters.position, appliedFilters.searchTerm, selectedRegionId]);
-
-  useEffect(() => {
-    if (pageMeta.totalPages > 0 && currentPage > pageMeta.totalPages) {
+    if (hasLoaded && !isLoading && pageMeta.totalPages > 0 && currentPage > pageMeta.totalPages) {
       setCurrentPage(pageMeta.totalPages);
     }
-  }, [currentPage, pageMeta.totalPages]);
+  }, [currentPage, hasLoaded, isLoading, pageMeta.totalPages]);
 
   // Универсальный обработчик для текстовых и селектов
   const handleFilterChange = (name: keyof EmployeeFilters, value: string | AffiliateType | GenderType | CitizenshipType | DegreeType | HIndexGroup) => {
     setFilters(prev => ({ ...prev, [name]: value }));
   };
   
+  // Page goes back to 1 only on explicit apply/reset, never on mount, so a page restored
+  // after returning from a profile is kept.
   const resetFilters = () => {
     const initial = createInitialFilters();
     setFilters(initial);
     setAppliedFilters(initial);
+    setCurrentPage(1);
   };
 
   const applyFilters = () => {
@@ -371,7 +424,30 @@ const EmployeesPage: React.FC = () => {
   // handleAgeChange: использовался только в скрытом блоке "Метрики" (см. ниже), временно не нужен.
 
   // Функция для изменения сортировки при клике на заголовок таблицы
+  const handleServerSortChange = (sort: EmployeeSort) => {
+    setFilters((prev) => ({ ...prev, sort }));
+    setAppliedFilters((prev) => ({ ...prev, sort }));
+    setSort({ key: '', direction: '' });
+    setCurrentPage(1);
+  };
+
+  // ФИО and H-index Scopus sort the whole list on the backend; other columns sort the current page.
+  const serverSortState = (columnKey: string): 'asc' | 'desc' | undefined => {
+    const current = appliedFilters.sort;
+    if (columnKey === 'name') return current === 'name_asc' ? 'asc' : current === 'name_desc' ? 'desc' : undefined;
+    if (columnKey === 'hIndexScopus') return current === 'hindex_asc' ? 'asc' : current === 'hindex_desc' ? 'desc' : undefined;
+    return undefined;
+  };
+
   const handleSortChange = (key: keyof Employee | 'age') => {
+      if (key === 'name') {
+        handleServerSortChange(appliedFilters.sort === 'name_asc' ? 'name_desc' : 'name_asc');
+        return;
+      }
+      if (key === 'hIndexScopus') {
+        handleServerSortChange(appliedFilters.sort === 'hindex_desc' ? 'hindex_asc' : 'hindex_desc');
+        return;
+      }
       // Для возраста используем 'birthYear', но в обратном порядке сортировки
       const sortKey = key === 'age' ? 'birthYear' : key as keyof Employee;
 
@@ -817,7 +893,7 @@ const EmployeesPage: React.FC = () => {
                   <option value="all">{t('filter_option_all_roles')}</option>
                   {allProjectRoles.map((role) => (
                     <option key={role} value={role}>
-                      {role}
+                      {projectRoleLabel(role)}
                       {projectRoleCountByValue.get(role) !== undefined ? ` (${projectRoleCountByValue.get(role)})` : ''}
                     </option>
                   ))}
@@ -920,6 +996,19 @@ const EmployeesPage: React.FC = () => {
         </aside>
 <main className="employees-main">
           <section className="employees-table-section">
+            <div className="employees-sort-bar">
+              <label htmlFor="employees-sort">{t('employees_sort_label')}</label>
+              <select
+                id="employees-sort"
+                value={appliedFilters.sort}
+                onChange={(event) => handleServerSortChange(event.target.value as EmployeeSort)}
+              >
+                <option value="hindex_desc">{t('employees_sort_hindex_desc')}</option>
+                <option value="hindex_asc">{t('employees_sort_hindex_asc')}</option>
+                <option value="name_asc">{t('employees_sort_name_asc')}</option>
+                <option value="name_desc">{t('employees_sort_name_desc')}</option>
+              </select>
+            </div>
             <DualScroll className="employee-table-container">
               <table className="employee-table" style={{ minWidth: activeColumns.length * EMPLOYEE_COLUMN_MIN_WIDTH }}>
                 <thead>
@@ -928,7 +1017,10 @@ const EmployeesPage: React.FC = () => {
                       if (column.sortKey) {
                         const isAgeColumn = column.sortKey === 'age';
                         const sortKey = isAgeColumn ? 'birthYear' : column.sortKey;
-                        const headerState = sort.key === sortKey ? sort.direction : undefined;
+                        const headerState =
+                          column.key === 'name' || column.key === 'hIndexScopus'
+                            ? serverSortState(column.key)
+                            : sort.key === sortKey ? sort.direction : undefined;
                         return (
                           <th
                             key={column.key}

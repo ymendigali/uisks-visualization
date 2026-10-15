@@ -20,7 +20,7 @@ import { Bar, Doughnut } from 'react-chartjs-2';
 import './FinancesPage.css';
 import { useTranslation } from 'react-i18next';
 import { useFinanceSummary } from '../hooks/useFinanceSummary';
-import { financesApi } from '../api/services';
+import { financesApi, mapRegionToId } from '../api/services';
 import { translatePriority } from '../utils/dataTranslations';
 import type { FinanceFilterMeta, FinanceFilterOptions, FinanceSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
@@ -187,6 +187,11 @@ const DEFAULT_FILTERS: FilterState = {
   customer: 'all',
   status: 'all',
 };
+
+// Choropleth for approved amounts. The map sits on a dark blue card, so magnitude reads as
+// brightness (more = lighter). Validated as an ordinal ramp against #1d3787: monotone,
+// visible step gaps, faintest class still 3.6:1 against the card.
+const FINANCE_MAP_RAMP = ['#5598e7', '#7aaeee', '#9ec5f4', '#c3dbf8', '#e8f1fd'];
 
 const FinancesPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -387,6 +392,57 @@ const FinancesPage: React.FC = () => {
 
   const nationalFinanceQuery = useMemo(() => ({ ...financeQuery, region: 'all' }), [financeQuery]);
   const { apiSummary: nationalApiSummary } = useFinanceSummary(nationalFinanceQuery);
+
+  // Approved amount per map region (all regions, other filters applied), split into
+  // quintile classes: amounts are very skewed (Almaty ≫ the rest), a linear scale would
+  // paint almost every region the same.
+  const regionAmounts = useMemo(() => {
+    const amounts = new Map<string, number>();
+    for (const item of nationalApiSummary?.byRegion ?? []) {
+      const regionId = mapRegionToId(item.region);
+      if (regionId !== 'national') {
+        amounts.set(regionId, (amounts.get(regionId) ?? 0) + item.amount);
+      }
+    }
+    return amounts;
+  }, [nationalApiSummary]);
+
+  const mapClasses = useMemo(() => {
+    const values = [...regionAmounts.values()].sort((a, b) => a - b);
+    if (values.length === 0) {
+      return null;
+    }
+    const breaks = [1, 2, 3, 4].map((k) => values[Math.floor((k * values.length) / FINANCE_MAP_RAMP.length)]);
+    const bounds = [values[0], ...breaks, values[values.length - 1]];
+    return { breaks, bounds };
+  }, [regionAmounts]);
+
+  const getRegionFill = useCallback(
+    (regionId: string) => {
+      const amount = regionAmounts.get(regionId);
+      if (amount === undefined || !mapClasses) {
+        return undefined;
+      }
+      return FINANCE_MAP_RAMP[mapClasses.breaks.filter((limit) => amount >= limit).length];
+    },
+    [mapClasses, regionAmounts],
+  );
+
+  const formatBillions = (amount: number) => formatNumber(amount / 1_000_000_000, { maximumFractionDigits: 1 });
+
+  const getRegionTooltip = useCallback(
+    (regionId: string) => {
+      const name = regions.find((region) => region.id === regionId)?.name;
+      const amount = regionAmounts.get(regionId);
+      if (!name) {
+        return undefined;
+      }
+      return amount === undefined
+        ? name
+        : `${name}: ${formatNumber(amount / 1_000_000_000, { maximumFractionDigits: 1 })} ${t('unit_mlrd_tg')}`;
+    },
+    [regionAmounts, regions, t],
+  );
 
   const nationalMetrics = useMemo(() => {
     const base = calculateNationalMetrics();
@@ -1138,8 +1194,28 @@ const FinancesPage: React.FC = () => {
             </header>
 
             <div className="finances-map-frame">
-              <KazakhstanMap selectedRegionId={selectedRegionId} onRegionSelect={handleMapSelect} />
+              <KazakhstanMap
+                selectedRegionId={selectedRegionId}
+                onRegionSelect={handleMapSelect}
+                getRegionFill={getRegionFill}
+                getRegionTooltip={getRegionTooltip}
+              />
             </div>
+            {mapClasses && (
+              <div className="finances-map-legend" aria-label={t('finances_map_legend_title')}>
+                <span className="finances-map-legend-title">{t('finances_map_legend_title')}</span>
+                <div className="finances-map-legend-scale">
+                  {FINANCE_MAP_RAMP.map((color, index) => (
+                    <div key={color} className="finances-map-legend-step">
+                      <span className="finances-map-legend-swatch" style={{ background: color }} />
+                      <span>
+                        {formatBillions(mapClasses.bounds[index])}–{formatBillions(mapClasses.bounds[index + 1])}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </article>
 
           <article

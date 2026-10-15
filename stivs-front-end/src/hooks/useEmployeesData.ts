@@ -18,6 +18,7 @@ interface EmployeesFilterParams {
   hIndexGroup: '0-1' | '2-5' | '6-10' | '10+' | 'all';
   mrnti: string;
   classifier: string;
+  sort?: string;
 }
 
 export const H_INDEX_RANGE_BY_GROUP: Record<EmployeesFilterParams['hIndexGroup'], { min?: number; max?: number }> = {
@@ -172,9 +173,11 @@ export const useEmployeesData = <TEmployee>({
       minHIndex: hIndexRange.min,
       maxHIndex: hIndexRange.max,
       q: filters.searchTerm || undefined,
+      sort: filters.sort,
     }, signal);
   }, [
     currentPage,
+    filters.sort,
     filters.affiliateType,
     filters.citizenship,
     filters.classifier,

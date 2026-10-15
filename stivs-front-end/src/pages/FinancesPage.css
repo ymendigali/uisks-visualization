@@ -1011,3 +1011,42 @@
   border-color: #2563eb;
   background: #eff6ff;
 }
+
+/* Choropleth: dark labels stay readable on every class (the lightest are near-white). */
+.finances-map-frame .region-label {
+  fill: #0f172a;
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+.finances-map-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+  color: #e2e8f0;
+}
+
+.finances-map-legend-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.finances-map-legend-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.finances-map-legend-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: #cbd5e1;
+}
+
+.finances-map-legend-swatch {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+}

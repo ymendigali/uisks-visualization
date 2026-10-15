@@ -38,6 +38,10 @@ ChartJS.register(
 );
 
 // Used until /analytics-filters reports the actual range of project periods.
+// No CiteScore percentiles or WoS quartiles in any loaded source yet; empty cards read
+// as a bug, so they stay hidden until that data is imported.
+const SHOW_CITESCORE_AND_QUARTILES = false;
+
 const DEFAULT_YEAR_RANGE = { min: 2023, max: 2028 } as const;
 
 interface FilterState {
@@ -327,48 +331,23 @@ const PublicationsPage: React.FC = () => {
     [data?.distributions.priorities, i18n.language],
   );
 
-  const priorityChartData = useMemo(
-    () => ({
-      labels: priorityPerformance.map((item) => item.label),
-      datasets: [
-        {
-          data: priorityPerformance.map((item) => item.value),
-          backgroundColor: '#2563eb',
-          borderRadius: 12,
-          barThickness: 18,
-        },
-      ],
-    }),
-    [priorityPerformance]);
-
-  const priorityChartOptions = useMemo<ChartOptions<'bar'>>(
-    () => ({
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: (context) => `${formatNumber(Number(context.raw))} публикаций`,
-          },
-        },
-      },
-      scales: {
-        x: {
-          beginAtZero: true,
-          grid: { color: 'rgba(226,232,240,0.5)', drawBorder: false },
-          ticks: {
-            callback: (value) => `${formatNumber(Number(value))}`,
-          },
-        },
-        y: {
-          grid: { display: false },
-        },
-      },
-    }),
-    [],
-  );
+  // Ranked bars for ~17–19 priorities: categories are named in full beside each bar
+  // (no truncated canvas labels); shade encodes magnitude on one blue ramp, darker = more.
+  // Steps start at 250 so the lightest bar still reads against the white card.
+  const priorityRows = useMemo(() => {
+    // 5 steps (validated: monotone, visibly separated, light end 2.06:1 on white).
+    const ramp = ['#86b6ef', '#3987e5', '#256abf', '#184f95', '#0d366b'];
+    const total = priorityPerformance.reduce((sum, item) => sum + item.value, 0);
+    const max = Math.max(1, ...priorityPerformance.map((item) => item.value));
+    return [...priorityPerformance]
+      .sort((a, b) => b.value - a.value)
+      .map((item) => ({
+        ...item,
+        share: total > 0 ? (item.value / total) * 100 : 0,
+        width: (item.value / max) * 100,
+        color: ramp[Math.round((item.value / max) * (ramp.length - 1))],
+      }));
+  }, [priorityPerformance]);
 
   const yearlyBarOptions = useMemo<ChartOptions<'bar'>>(
     () => ({
@@ -628,7 +607,7 @@ const PublicationsPage: React.FC = () => {
         </article>
       </section>
       <section className="publications-chart-grid">
-        <article className="publications-chart-card chart-span-2">
+        <article className={`publications-chart-card ${SHOW_CITESCORE_AND_QUARTILES ? 'chart-span-2' : 'chart-span-full'}`}>
           <header>
             <h3>{t('publications_chart_dynamics')}</h3>
             <p>{t('publications_chart_dynamics_subtitle')}</p>
@@ -638,69 +617,94 @@ const PublicationsPage: React.FC = () => {
           </div>
         </article>
 
-        <article className="publications-chart-card">
-          <header>
-            <h3>
-              {t('publications_chart_scopus')}
-              <span className="publications-inline-help publications-inline-help--align-right">
-                <button
-                  type="button"
-                  className="publications-inline-help-button"
-                  aria-label={t('publications_chart_scopus_help_aria')}
-                >
-                  <CircleHelp size={14} />
-                </button>
-                <span className="publications-inline-help-tooltip" role="tooltip">
-                  <p>{t('publications_chart_scopus_help_p1')}</p>
-                  <p>{t('publications_chart_scopus_help_p2')}</p>
-                  <p>{t('publications_chart_scopus_help_p3')}</p>
+        {SHOW_CITESCORE_AND_QUARTILES && (
+          <>
+          <article className="publications-chart-card">
+            <header>
+              <h3>
+                {t('publications_chart_scopus')}
+                <span className="publications-inline-help publications-inline-help--align-right">
+                  <button
+                    type="button"
+                    className="publications-inline-help-button"
+                    aria-label={t('publications_chart_scopus_help_aria')}
+                  >
+                    <CircleHelp size={14} />
+                  </button>
+                  <span className="publications-inline-help-tooltip" role="tooltip">
+                    <p>{t('publications_chart_scopus_help_p1')}</p>
+                    <p>{t('publications_chart_scopus_help_p2')}</p>
+                    <p>{t('publications_chart_scopus_help_p3')}</p>
+                  </span>
                 </span>
-              </span>
-            </h3>
-          </header>
-          <div className="chart-body">
-            <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
-          </div>
-        </article>
+              </h3>
+            </header>
+            <div className="chart-body">
+              <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
+            </div>
+          </article>
 
-        <article className="publications-chart-card">
-          <header>
-            <h3>
-              {t('publications_chart_wos')}
-              <span className="publications-inline-help publications-inline-help--align-right">
-                <button
-                  type="button"
-                  className="publications-inline-help-button"
-                  aria-label={t('publications_chart_wos_help_aria')}
-                >
-                  <CircleHelp size={14} />
-                </button>
-                <span className="publications-inline-help-tooltip" role="tooltip">
-                  <p>{t('publications_chart_wos_help_p1')}</p>
-                  <p>{t('publications_chart_wos_help_p2')}</p>
-                  <ul>
-                    <li>{t('publications_chart_wos_help_li1')}</li>
-                    <li>{t('publications_chart_wos_help_li2')}</li>
-                  </ul>
-                  <p>{t('publications_chart_wos_help_p3')}</p>
+          <article className="publications-chart-card">
+            <header>
+              <h3>
+                {t('publications_chart_wos')}
+                <span className="publications-inline-help publications-inline-help--align-right">
+                  <button
+                    type="button"
+                    className="publications-inline-help-button"
+                    aria-label={t('publications_chart_wos_help_aria')}
+                  >
+                    <CircleHelp size={14} />
+                  </button>
+                  <span className="publications-inline-help-tooltip" role="tooltip">
+                    <p>{t('publications_chart_wos_help_p1')}</p>
+                    <p>{t('publications_chart_wos_help_p2')}</p>
+                    <ul>
+                      <li>{t('publications_chart_wos_help_li1')}</li>
+                      <li>{t('publications_chart_wos_help_li2')}</li>
+                    </ul>
+                    <p>{t('publications_chart_wos_help_p3')}</p>
+                  </span>
                 </span>
-              </span>
-            </h3>
-          </header>
-          <div className="chart-body">
-            <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
-          </div>
-        </article>
+              </h3>
+            </header>
+            <div className="chart-body">
+              <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
+            </div>
+          </article>
+          </>
+        )}
       </section>
 
       <section className="publications-chart-grid">
         <article className="publications-chart-card chart-span-2">
           <header>
-            <p>{t('publications_chart_priority_subtitle')}</p>
+            <h3>{t('publications_chart_priority_subtitle')}</h3>
+            <p>{t('publications_chart_priority_hint')}</p>
           </header>
-          <div className="chart-body">
-            <Bar data={priorityChartData} options={priorityChartOptions} />
-          </div>
+          {priorityRows.length === 0 ? (
+            <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
+          ) : (
+            <ol className="priority-rows">
+              {priorityRows.map((row, index) => (
+                <li
+                  key={row.label}
+                  className="priority-row"
+                  title={`${row.label}: ${formatNumber(row.value)} (${row.share.toFixed(1)}%)`}
+                >
+                  <span className="priority-rank">{index + 1}</span>
+                  <span className="priority-name">{row.label}</span>
+                  <span className="priority-bar" aria-hidden="true">
+                    <span style={{ width: `${row.width}%`, background: row.color }} />
+                  </span>
+                  <span className="priority-value">
+                    <strong>{formatNumber(row.value)}</strong>
+                    <small>{row.share.toFixed(1)}%</small>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
         </article>
 
         <article className="publications-chart-card chart-span-2">
