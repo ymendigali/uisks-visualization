@@ -12,6 +12,8 @@ import { RegisterUserUseCase } from "./application/use-cases/auth/RegisterUserUs
 import { LoginUserUseCase } from "./application/use-cases/auth/LoginUserUseCase";
 import { FileSystemSqlTemplateRepository } from "./infrastructure/repositories/filesystem/FileSystemSqlTemplateRepository";
 import { toHttpError } from "./shared/http/errors";
+import { listAccessMiddleware, requirePermission, resolveAccessMiddleware } from "./shared/access/accessMiddleware";
+import { RateLimiter } from "./shared/access/rateLimiter";
 import { appDbPool } from "./shared/db/mysqlPool";
 import { createLegacyRepositories } from "./infrastructure/repositories/legacy/LegacyCatalogRepository";
 import { ProjectService } from "./application/use-cases/catalog/ProjectService";
@@ -64,15 +66,22 @@ export const buildApp = (): express.Express => {
   const financeService = new FinanceService(financeRepository, projectRepository);
   const dashboardService = new DashboardService(projectRepository, employeeRepository, projectResultRepository);
 
+  // Who is calling (PREVIEW when not signed in) — every /api/v1 route can check access.
+  app.use("/api/v1", resolveAccessMiddleware(jwtService, tokenBlacklist, userRepository));
+  // Exports per user/IP: 30 per hour (spec §9: rate limiting of bulk downloads).
+  const exportLimiter = new RateLimiter(30, 60 * 60_000);
+
   app.use("/api/v1", healthRoutes);
   app.use(
     "/api/v1/auth",
     buildAuthRoutes(registerUserUseCase, loginUserUseCase, jwtService, tokenBlacklist, userRepository)
   );
-  app.use("/api/v1/projects", buildProjectRoutes(projectService, jwtService, tokenBlacklist));
-  app.use("/api/v1/employees", buildEmployeeRoutes(employeeService, jwtService, tokenBlacklist));
-  app.use("/api/v1/publications", buildPublicationRoutes(publicationService, jwtService, tokenBlacklist));
-  app.use("/api/v1/finances", buildFinanceRoutes(financeService, jwtService, tokenBlacklist));
+  // Preview sections: ≤5 records without sign-in; exports only for verified legal entities.
+  app.use("/api/v1/projects", listAccessMiddleware("projects", userRepository, exportLimiter), buildProjectRoutes(projectService, jwtService, tokenBlacklist));
+  app.use("/api/v1/employees", listAccessMiddleware("employees", userRepository, exportLimiter), buildEmployeeRoutes(employeeService, jwtService, tokenBlacklist));
+  // Closed for anonymous visitors (spec §4: "Остальные разделы закрыть").
+  app.use("/api/v1/publications", requirePermission("view_full"), buildPublicationRoutes(publicationService, jwtService, tokenBlacklist));
+  app.use("/api/v1/finances", requirePermission("view_full"), buildFinanceRoutes(financeService, jwtService, tokenBlacklist));
   app.use("/api/v1/dashboard", buildDashboardRoutes(dashboardService));
 
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
