@@ -1,7 +1,10 @@
 import { regionsData } from '../components/Home/regionsData';
 import { apiRequest, authStorage } from './client';
 import type {
+  AccountView,
   AuthResponse,
+  OrganizationLookup,
+  RegistrationPayload,
   BackendEmployee,
   BackendProject,
   BackendPublication,
@@ -120,7 +123,7 @@ export const authApi = {
     });
   },
 
-  async register(payload: { email: string; password: string; name: string; role?: UserRole }): Promise<AuthResponse> {
+  async register(payload: RegistrationPayload): Promise<AuthResponse> {
     return apiRequest<AuthResponse>('/api/auth/register', {
       method: 'POST',
       body: payload,
@@ -128,10 +131,37 @@ export const authApi = {
   },
 
   async me() {
-    return apiRequest<{ user: { id: string; email: string; name: string; role: UserRole }; role: UserRole }>(
-      '/api/auth/me',
-      { auth: true },
-    );
+    return apiRequest<{ user: AccountView; role: UserRole }>('/api/auth/me', { auth: true });
+  },
+
+  // Organization already registered under this BIN (registration autofill).
+  async lookupOrganization(bin: string) {
+    return apiRequest<OrganizationLookup>(`/api/auth/organizations/${encodeURIComponent(bin)}`);
+  },
+
+  // Chart/dashboard image downloads are journaled on the backend (spec §9).
+  async logImageDownload(dataset: string, format: 'png' | 'jpeg') {
+    return apiRequest<{ success: boolean }>('/api/auth/audit/image', {
+      method: 'POST',
+      body: { dataset, format },
+      auth: true,
+    });
+  },
+
+  // Operator console: accounts and their verification (admin may change, staff may view).
+  async adminUsers() {
+    return apiRequest<{ items: AccountView[] }>('/api/auth/admin/users', { auth: true });
+  },
+
+  async updateUserAccess(
+    id: string,
+    patch: { verificationStatus?: 'unverified' | 'pending' | 'verified' | 'rejected'; bulkExportAllowed?: boolean },
+  ) {
+    return apiRequest<{ user: AccountView }>(`/api/auth/admin/users/${encodeURIComponent(id)}/access`, {
+      method: 'PATCH',
+      body: patch,
+      auth: true,
+    });
   },
 
   persistAuth(response: AuthResponse) {
@@ -232,6 +262,8 @@ export const projectsApi = {
     startYear?: number;
     endYear?: number;
     q?: string;
+    // Export request: checked (verified legal entity, PDF only) and journaled by the backend.
+    export?: 'pdf';
     page?: number;
     limit?: number;
   }, signal?: AbortSignal) {
@@ -275,6 +307,8 @@ export const employeesApi = {
     maxHIndex?: number;
     q?: string;
     sort?: string;
+    // Export request: checked (verified legal entity, PDF only) and journaled by the backend.
+    export?: 'pdf';
     page?: number;
     limit?: number;
   }, signal?: AbortSignal) {

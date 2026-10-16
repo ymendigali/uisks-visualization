@@ -1,122 +1,163 @@
-/* LoginPage.css */
-
 .login-page-container {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  padding: 3rem 1rem 4rem;
 }
 
 .login-form-card {
-    background-color: #ffffff;
-    padding: 40px;
-    border-radius: 8px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-    width: 100%;
-    max-width: 400px;
-    text-align: center;
+  width: 100%;
+  max-width: 440px;
+  background: #ffffff;
+  border: 1px solid #e8edf5;
+  border-radius: 22px;
+  padding: 2.25rem 2rem;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.07);
 }
 
 .login-form-card h2 {
-    margin-bottom: 30px;
-    color: #1e3a8a;
-    font-size: 24px;
+  margin: 0;
+  text-align: center;
+  font-size: 1.55rem;
+  color: #1e3a8a;
+}
+
+.login-subtitle {
+  margin: 0.4rem 0 1.5rem;
+  text-align: center;
+  color: #64748b;
+}
+
+.form-error {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.9rem;
 }
 
 .form-group {
-    margin-bottom: 20px;
-    text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
 }
 
 .form-group label {
-    display: block;
-    margin-bottom: 8px;
-    font-weight: bold;
-    color: #475569;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #334155;
 }
 
-.form-group input[type="email"],
-.form-group input[type="password"] {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #475569;
-    border-radius: 4px;
-    box-sizing: border-box; /* Учитываем padding в ширине */
-    font-size: 16px;
+.form-group input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 46px;
+  padding: 0 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  color: #0f172a;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+
+.login-password {
+  position: relative;
+}
+
+.login-password input {
+  padding-right: 2.75rem;
+}
+
+.login-password button {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  padding: 0.4rem;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
 }
 
 .form-options {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 25px;
-    font-size: 14px;
-}
-
-.remember-me {
-    display: flex;
-    align-items: center;
-}
-
-.remember-me input[type="checkbox"] {
-    margin-right: 8px;
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.25rem 0 1.25rem;
 }
 
 .forgot-password-link {
-    color: #007bff;
-    text-decoration: none;
-}
-
-.forgot-password-link:hover {
-    text-decoration: underline;
+  font-size: 0.85rem;
+  color: #1d4ed8;
+  text-decoration: none;
 }
 
 .login-button {
-    width: 100%;
-    padding: 12px 20px;
-    background-color: #007bff; /* Основной синий цвет */
-    color: white;
-    border: none;
-    border-radius: 4px;
-    font-size: 18px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: background-color 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.25);
 }
 
-.login-button:hover {
-    background-color: #0056b3; /* Темнее при наведении */
+.login-button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.login-spin {
+  animation: login-spin 0.9s linear infinite;
+}
+
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .privacy-policy-text {
-    font-size: 13px;
-    color: #777;
-    margin-top: 25px;
-    line-height: 1.5;
+  margin: 1.1rem 0 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #64748b;
+  line-height: 1.45;
 }
 
 .privacy-policy-text a {
-    color: #007bff;
-    text-decoration: none;
-}
-
-.privacy-policy-text a:hover {
-    text-decoration: underline;
+  color: #1d4ed8;
 }
 
 .register-link-container {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid #eee; /* Разделитель */
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 1.25rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid #f1f5f9;
+  font-size: 0.9rem;
+  color: #64748b;
 }
 
 .register-link {
-    color: #007bff;
-    text-decoration: none;
-    font-size: 16px;
-    font-weight: bold;
-}
-
-.register-link:hover {
-    text-decoration: underline;
+  color: #1d4ed8;
+  font-weight: 600;
+  text-decoration: none;
 }

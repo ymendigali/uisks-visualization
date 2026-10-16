@@ -4,14 +4,17 @@ import { BrowserRouter } from 'react-router-dom';
 import './index.css';
 import App from './App';
 import { RegionProvider } from './context/RegionContext.tsx';
+import { AccessProvider } from './context/AccessContext';
 import './i18n';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <RegionProvider>
-        <App />
-      </RegionProvider>
+      <AccessProvider>
+        <RegionProvider>
+          <App />
+        </RegionProvider>
+      </AccessProvider>
     </BrowserRouter>
   </StrictMode>,
 );

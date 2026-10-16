@@ -24,6 +24,7 @@ import { financesApi, mapRegionToId } from '../api/services';
 import { translatePriority } from '../utils/dataTranslations';
 import type { FinanceFilterMeta, FinanceFilterOptions, FinanceSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
+import DownloadableChart from '../components/Access/DownloadableChart';
 import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
 import YearRangeFilter from '../components/YearRangeFilter/YearRangeFilter';
 
@@ -1267,7 +1268,9 @@ const FinancesPage: React.FC = () => {
             </div>
             <div className="finances-distribution-content">
               <div className="finances-doughnut-wrapper finances-doughnut-wrapper--wide">
-                <Doughnut data={expenseChartData} options={expenseChartOptions} updateMode="resize" />
+                <DownloadableChart dataset="finances-expenses">
+                  <Doughnut data={expenseChartData} options={expenseChartOptions} updateMode="resize" />
+                </DownloadableChart>
                 <div className="finances-doughnut-center">
                   <span className="value">
                     {formatNumber(selectedExpenseTotal, { maximumFractionDigits: 1 })}
@@ -1479,7 +1482,9 @@ const FinancesPage: React.FC = () => {
               )}
             </div>
             <div className="finances-chart">
-              <Bar data={cofinancingChartData} options={cofinancingChartOptions} updateMode="resize" />
+              <DownloadableChart dataset="finances-cofinancing">
+                <Bar data={cofinancingChartData} options={cofinancingChartOptions} updateMode="resize" />
+              </DownloadableChart>
             </div>
           </article>
 
@@ -1492,7 +1497,9 @@ const FinancesPage: React.FC = () => {
               <span>{t('finances_chart_in_bln')}</span>
             </header>
             <div className="finances-chart finances-chart--mini">
-              <Bar data={approvalChartData} options={approvalChartOptions} updateMode="resize" />
+              <DownloadableChart dataset="finances-approved">
+                <Bar data={approvalChartData} options={approvalChartOptions} updateMode="resize" />
+              </DownloadableChart>
             </div>
           </article>
         </div>

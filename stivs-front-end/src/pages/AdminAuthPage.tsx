@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next';
 import './AdminAuthPage.css';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/services';
+import { useAccess } from '../context/AccessContext';
 
 const AdminAuthPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { signIn } = useAccess();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -24,7 +26,7 @@ const AdminAuthPage = () => {
         setFormError(t('admin_auth_access_denied', 'Доступ в админ-панель разрешён только пользователям с ролью admin.'));
         return;
       }
-      authApi.persistAuth(response);
+      await signIn(response);
       navigate('/admin/console');
     } catch (error) {
       const message = error instanceof ApiError ? error.message : t('admin_auth_error', 'Ошибка входа в админ-панель.');

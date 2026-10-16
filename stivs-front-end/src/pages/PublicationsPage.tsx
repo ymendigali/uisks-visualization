@@ -24,6 +24,7 @@ import type { FilterOptionCountString, PublicationsAnalyticsQuery, PublicationsS
 import { usePublicationsAnalytics } from '../hooks/usePublicationsAnalytics';
 import { translatePriority } from '../utils/dataTranslations';
 import PageLoader from '../components/PageLoader/PageLoader';
+import DownloadableChart from '../components/Access/DownloadableChart';
 
 ChartJS.register(
   CategoryScale,
@@ -613,7 +614,9 @@ const PublicationsPage: React.FC = () => {
             <p>{t('publications_chart_dynamics_subtitle')}</p>
           </header>
           <div className="chart-body">
-            <Bar data={publicationDynamicsData} options={publicationDynamicsOptions} />
+            <DownloadableChart dataset="publications-dynamics">
+              <Bar data={publicationDynamicsData} options={publicationDynamicsOptions} />
+            </DownloadableChart>
           </div>
         </article>
 
@@ -728,7 +731,9 @@ const PublicationsPage: React.FC = () => {
             </h3>
           </header>
           <div className="chart-body">
-            <Bar data={implementationChartData} options={yearlyBarOptions} />
+            <DownloadableChart dataset="publications-implementations">
+              <Bar data={implementationChartData} options={yearlyBarOptions} />
+            </DownloadableChart>
           </div>
         </article>
       </section>
@@ -766,7 +771,9 @@ const PublicationsPage: React.FC = () => {
             <p>{t('publications_chart_patents_subtitle')}</p>
           </header>
           <div className="chart-body">
-            <Bar data={patentsChartData} options={yearlyBarOptions} />
+            <DownloadableChart dataset="publications-patents">
+              <Bar data={patentsChartData} options={yearlyBarOptions} />
+            </DownloadableChart>
           </div>
         </article>
       </section>

@@ -15,6 +15,7 @@ import RegistrationPage from './pages/RegistrationPage';
 import AdminAuthPage from './pages/AdminAuthPage';
 import TeamPage from './pages/TeamPage';
 import LLMChatPage from './pages/LLMChatPage';
+import RequireAccess from './components/Access/RequireAccess';
 import './App.css';
 
 const App: React.FC = () => {
@@ -25,11 +26,11 @@ const App: React.FC = () => {
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="employees" element={<EmployeesPage />} />
         <Route path="employees/profile/:employeeId" element={<EmployeeProfilePage />} />
-        <Route path="publications" element={<PublicationsPage />} />
-        <Route path="finances" element={<FinancesPage />} />
-        <Route path="metrics" element={<MetricsPage />} />
+        <Route path="publications" element={<RequireAccess title="Результативность"><PublicationsPage /></RequireAccess>} />
+        <Route path="finances" element={<RequireAccess title="Финансы"><FinancesPage /></RequireAccess>} />
+        <Route path="metrics" element={<RequireAccess title="Научный профиль регионов Казахстана"><MetricsPage /></RequireAccess>} />
         <Route path="team" element={<TeamPage />} />
-        <Route path="assistant" element={<LLMChatPage />} />
+        <Route path="assistant" element={<RequireAccess title="AI-справки"><LLMChatPage /></RequireAccess>} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegistrationPage />} />
         <Route path="forgot-password" element={<div>Страница восстановления пароля</div>} />

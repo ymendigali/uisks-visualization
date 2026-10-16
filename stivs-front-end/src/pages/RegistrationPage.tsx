@@ -1,525 +1,540 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Building2, Check, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, ShieldCheck, User, X } from 'lucide-react';
 import './RegistrationPage.css';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/services';
+import type { AccountType, RegistrationPayload } from '../api/types';
+import { useAccess } from '../context/AccessContext';
+import { KZ_REGIONS, KZ_REGION_NAMES } from '../data/kzRegions';
+import { isValidKzIdentifier } from '../utils/kzIdentifiers';
+import { NcaLayerError, signWithNcaLayer } from '../utils/ncalayer';
 
-
-// { [Регион/Область]: [Районы/Крупные города/НП] }
-const REGION_DATA: { [key: string]: string[] } = {
-  'г. Астана': [
-    'Район Алматы',
-    'Район Есиль',
-    'Район Сарыарка',
-    'Район Байконур',
-  ],
-  'г. Алматы': [
-    'Алмалинский район',
-    'Бостандыкский район',
-    'Медеуский район',
-    'Наурызбайский район',
-  ],
-  'г. Шымкент': [
-    'Абайский район',
-    'Енбекшинский район',
-    'Каратауский район',
-    'Аль-Фарабийский район',
-  ],
-  'Акмолинская область': [
-    'г. Кокшетау',
-    'г. Степногорск',
-    'Атбасарский район',
-    'Бурабайский район',
-  ],
-  'Карагандинская область': [
-    'г. Караганда',
-    'г. Темиртау',
-    'г. Сарань',
-    'Бухар-Жырауский район',
-  ],
-  // ... Добавьте остальные регионы и их основные районы/города
-  'Абайская область': ['г. Семей', 'Район Абай'],
-  'Актюбинская область': ['г. Актобе', 'Айтекебийский район'],
-  'Алматинская область': ['г. Конаев', 'Енбекшиказахский район'],
-  'Атырауская область': ['г. Атырау', 'Жылыойский район'],
-  'Восточно-Казахстанская область': ['г. Усть-Каменогорск', 'Глубоковский район'],
-  'Жамбылская область': ['г. Тараз', 'Байзакский район'],
-  'Жетысуская область': ['г. Талдыкорган', 'Аксуский район'],
-  'Западно-Казахстанская область': ['г. Уральск', 'Бурлинский район'],
-  'Костанайская область': ['г. Костанай', 'Аулиекольский район'],
-  'Кызылординская область': ['г. Кызылорда', 'Аральский район'],
-  'Мангистауская область': ['г. Актау', 'Бейнеуский район'],
-  'Павлодарская область': ['г. Павлодар', 'Актогайский район'],
-  'Северо-Казахстанская область': ['г. Петропавловск', 'Мамлютский район'],
-  'Туркестанская область': ['г. Туркестан', 'Сарыагашский район'],
-  'Улытауская область': ['г. Жезказган', 'Жанааркинский район'],
-};
-
-// Список всех топ-уровневых регионов (Область/Город)
-const ALL_REGIONS = Object.keys(REGION_DATA).sort();
-
-// --- Интерфейс и остальная часть компонента ---
-interface RegistrationFormData {
+interface FormState {
+  bin: string;
   organizationName: string;
-  // Поле 'region' теперь содержит Область/Город республиканского значения
-  region: string; 
-  // Поле 'oblast' удаляем из формы (или переименовываем в 'district'/'city')
-  // Если вы хотите использовать существующее имя 'oblast' для района/города,
-  // просто переименуем его в JSX. Для чистоты оставим только 'region' и 'city'
-  
-
-  // мы оставим имена полей region, oblast, city. Но будем использовать только region и city.
-  
-  oblast: string; // Имя оставлено для совместимости с интерфейсом, но не используется как отдельный уровень
-  city: string;   // Теперь это зависимый Город/НП/Район
-  
-  district: string; // Это поле из группы Адрес. Можем его убрать, если оно лишнее.
+  region: string;
+  city: string;
   street: string;
-  streetNumber: string;
+  house: string;
   postalCode: string;
-
   orgPhone: string;
   orgEmail: string;
-  orgFax: string;
   lastName: string;
   firstName: string;
   middleName: string;
-  iin: string;
   position: string;
-  headOfficePhone: string;
-  headMobilePhone: string;
-  headCityPhone: string;
-  loginEmail: string;
+  phone: string;
+  email: string;
   password: string;
   passwordConfirm: string;
   consent: boolean;
 }
 
+const EMPTY_FORM: FormState = {
+  bin: '',
+  organizationName: '',
+  region: '',
+  city: '',
+  street: '',
+  house: '',
+  postalCode: '',
+  orgPhone: '',
+  orgEmail: '',
+  lastName: '',
+  firstName: '',
+  middleName: '',
+  position: '',
+  phone: '',
+  email: '',
+  password: '',
+  passwordConfirm: '',
+  consent: false,
+};
+
+type Errors = Partial<Record<keyof FormState, string>>;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[0-9\s()-]{10,20}$/;
+
+// Same rules as the backend schema, checked as the user types.
+const validate = (form: FormState, type: AccountType): Errors => {
+  const errors: Errors = {};
+  const required = (key: keyof FormState, message = 'Обязательное поле') => {
+    if (!String(form[key]).trim()) errors[key] = message;
+  };
+
+  if (type === 'LEGAL_ENTITY') {
+    if (!/^\d{12}$/.test(form.bin)) errors.bin = 'БИН — 12 цифр';
+    else if (!isValidKzIdentifier(form.bin)) errors.bin = 'Неверная контрольная цифра — проверьте БИН';
+    required('organizationName');
+    required('region', 'Выберите регион');
+    if (form.postalCode && !/^\d{6}$/.test(form.postalCode)) errors.postalCode = '6 цифр';
+    if (!PHONE_RE.test(form.orgPhone)) errors.orgPhone = 'Например, +7 717 200 00 00';
+    if (!EMAIL_RE.test(form.orgEmail)) errors.orgEmail = 'Некорректный e-mail';
+    required('position');
+  }
+
+  if (form.lastName.trim().length < 2) errors.lastName = 'Не короче 2 символов';
+  if (form.firstName.trim().length < 2) errors.firstName = 'Не короче 2 символов';
+  if (!PHONE_RE.test(form.phone)) errors.phone = 'Например, +7 701 000 00 00';
+  if (!EMAIL_RE.test(form.email)) errors.email = 'Некорректный e-mail';
+
+  if (form.password.length < 8) errors.password = 'Не короче 8 символов';
+  else if (!/[A-Za-zА-Яа-яЁё]/.test(form.password) || !/\d/.test(form.password))
+    errors.password = 'Нужны буквы и цифры';
+  if (form.passwordConfirm !== form.password) errors.passwordConfirm = 'Пароли не совпадают';
+  if (!form.consent) errors.consent = 'Необходимо согласие';
+  return errors;
+};
+
+const passwordStrength = (password: string): { score: number; label: string } => {
+  let score = 0;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12) score += 1;
+  if (/[A-Za-zА-Яа-яЁё]/.test(password) && /\d/.test(password)) score += 1;
+  if (/[^A-Za-zА-Яа-яЁё0-9]/.test(password) || (/[a-zа-яё]/.test(password) && /[A-ZА-ЯЁ]/.test(password))) score += 1;
+  const labels = ['Слишком простой', 'Слабый', 'Средний', 'Хороший', 'Надёжный'];
+  return { score, label: password ? labels[score] : '' };
+};
+
+// Access by account type (spec §7), shown next to the form.
+const ACCESS_ROWS: Array<{ label: string; individual: boolean; legal: boolean }> = [
+  { label: 'Все разделы, поиск и фильтры', individual: true, legal: true },
+  { label: 'Графики и дашборды', individual: true, legal: true },
+  { label: 'Скачать график как PNG/JPEG', individual: true, legal: true },
+  { label: 'Экспорт таблиц в PDF', individual: false, legal: true },
+  { label: 'Массовая выгрузка (по разрешению)', individual: false, legal: true },
+];
+
 const RegistrationPage: React.FC = () => {
   const navigate = useNavigate();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { signIn } = useAccess();
+  const [accountType, setAccountType] = useState<AccountType>('LEGAL_ENTITY');
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [touched, setTouched] = useState<Partial<Record<keyof FormState, boolean>>>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitState, setSubmitState] = useState<'idle' | 'signing' | 'submitting'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
-  const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [orgLookup, setOrgLookup] = useState<'idle' | 'loading' | 'found' | 'new'>('idle');
+  const [registered, setRegistered] = useState<{ signed: boolean; type: AccountType } | null>(null);
 
-  // Инициализация состояния
-  const [formData, setFormData] = useState<RegistrationFormData>({
-    organizationName: '',
-    region: '',
-    oblast: '', // Будет проигнорировано
-    city: '',
-    district: '',
-    street: '',
-    streetNumber: '',
-    postalCode: '',
-    orgPhone: '',
-    orgEmail: '',
-    orgFax: '',
-    lastName: '',
-    firstName: '',
-    middleName: '',
-    iin: '',
-    position: '',
-    headOfficePhone: '',
-    headMobilePhone: '',
-    headCityPhone: '',
-    loginEmail: '',
-    password: '',
-    passwordConfirm: '',
-    consent: false,
+  const isLegal = accountType === 'LEGAL_ENTITY';
+  const errors = useMemo(() => validate(form, accountType), [form, accountType]);
+  const strength = passwordStrength(form.password);
+  const cities = form.region ? KZ_REGIONS[form.region] ?? [] : [];
+
+  const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value, ...(key === 'region' ? { city: '' } : {}) }));
+  };
+  const touch = (key: keyof FormState) => setTouched((prev) => ({ ...prev, [key]: true }));
+  const errorOf = (key: keyof FormState) => (touched[key] ? errors[key] : undefined);
+
+  // Spec §5: a BIN already registered fills the organization card (fewer duplicates and typos).
+  useEffect(() => {
+    if (!isLegal || !isValidKzIdentifier(form.bin)) {
+      setOrgLookup('idle');
+      return;
+    }
+    let cancelled = false;
+    setOrgLookup('loading');
+    authApi
+      .lookupOrganization(form.bin)
+      .then((result) => {
+        if (cancelled) return;
+        if (result.found && result.organization) {
+          const org = result.organization;
+          setForm((prev) => ({
+            ...prev,
+            organizationName: org.name,
+            region: org.region ?? prev.region,
+            city: org.city ?? prev.city,
+            street: org.street ?? prev.street,
+            house: org.house ?? prev.house,
+            postalCode: org.postalCode ?? prev.postalCode,
+          }));
+          setOrgLookup('found');
+        } else {
+          setOrgLookup('new');
+        }
+      })
+      .catch(() => !cancelled && setOrgLookup('idle'));
+    return () => {
+      cancelled = true;
+    };
+  }, [form.bin, isLegal]);
+
+  const buildPayload = (): RegistrationPayload => ({
+    accountType,
+    email: form.email.trim(),
+    password: form.password,
+    lastName: form.lastName.trim(),
+    firstName: form.firstName.trim(),
+    middleName: form.middleName.trim() || undefined,
+    phone: form.phone.trim(),
+    consent: true,
+    ...(isLegal
+      ? {
+          position: form.position.trim(),
+          organization: {
+            bin: form.bin,
+            name: form.organizationName.trim(),
+            region: form.region,
+            city: form.city || undefined,
+            street: form.street.trim() || undefined,
+            house: form.house.trim() || undefined,
+            postalCode: form.postalCode.trim() || undefined,
+            phone: form.orgPhone.trim(),
+            email: form.orgEmail.trim(),
+          },
+        }
+      : {}),
   });
 
-  // --- Универсальный обработчик изменений с логикой сброса ---
-  const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
-    >,
-  ) => {
-    const { name, value, type } = e.target;
-    const isCheckbox = type === 'checkbox';
-
-    setFormData((prev) => {
-      const newState = {
-        ...prev,
-        [name]: isCheckbox ? (e.target as HTMLInputElement).checked : value,
-      };
-
-      // Логика каскадного сброса при изменении Региона
-      if (name === 'region') {
-        // Сбрасываем Город/Район (city) при смене Региона
-        newState.city = '';
-      }
-      // Примечание: 'oblast' не используется в форме, поэтому логика сброса для него не нужна.
-
-      return newState;
-    });
-  };
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const submit = async (withEcp: boolean) => {
     setFormError(null);
-    setFormSuccess(null);
-    if (formData.password !== formData.passwordConfirm) {
-      setFormError('Пароли не совпадают. Пожалуйста, проверьте ввод.');
+    if (Object.keys(errors).length > 0) {
+      setTouched(Object.fromEntries(Object.keys(form).map((key) => [key, true])));
+      setFormError('Проверьте выделенные поля');
       return;
     }
-    if (!formData.consent) {
-      setFormError('Необходимо согласиться с политикой конфиденциальности.');
-      return;
-    }
-    setIsSubmitting(true);
+    const payload = buildPayload();
     try {
-      const fullName = [formData.lastName, formData.firstName, formData.middleName].filter(Boolean).join(' ');
-      await authApi.register({
-        email: formData.loginEmail,
-        password: formData.password,
-        name: fullName || formData.organizationName,
-        role: 'staff',
-      });
-      setFormSuccess('Регистрация прошла успешно. Теперь войдите в систему.');
-      setTimeout(() => navigate('/login'), 1500);
+      if (withEcp) {
+        setSubmitState('signing');
+        // The signed document: the registration data plus time, so a signature can't be replayed.
+        const signedData = JSON.stringify({
+          purpose: 'ЕИСНК: регистрация учётной записи',
+          accountType,
+          email: payload.email,
+          bin: payload.organization?.bin,
+          fullName: [payload.lastName, payload.firstName, payload.middleName].filter(Boolean).join(' '),
+          signedAt: new Date().toISOString(),
+        });
+        const signature = await signWithNcaLayer(signedData, accountType);
+        payload.ecp = { signature, signedData };
+      }
+      setSubmitState('submitting');
+      const response = await authApi.register(payload);
+      await signIn(response);
+      setRegistered({ signed: withEcp, type: accountType });
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Не удалось завершить регистрацию.';
-      setFormError(message);
+      if (error instanceof NcaLayerError || error instanceof ApiError) {
+        setFormError(error.message);
+      } else {
+        setFormError('Не удалось завершить регистрацию. Попробуйте ещё раз.');
+      }
     } finally {
-      setIsSubmitting(false);
+      setSubmitState('idle');
     }
   };
-  
 
-  const dependentCitiesList = useMemo(() => {
-    if (!formData.region) return [];
-    // Получаем список городов/районов в зависимости от выбранного региона
-    const cities = REGION_DATA[formData.region];
-    return cities ? cities.sort() : [];
-  }, [formData.region]);
-  // --- 4. JSX разметка формы ---
-  return (
-    <div className="pageContainer">
-      
-      <div className="registrationFormBox">
-        <h2 className="formHeader">Регистрация</h2>
-        <form className="form" onSubmit={handleSubmit}>
-            {formError && <p className="form-error" role="alert">{formError}</p>}
-            {formSuccess && <p className="form-success" role="status">{formSuccess}</p>}
-            
-            {/* Группа 1: Организация, Регион, Адрес */}
-            <div className="section">
-                <h3 className="sectionTitle">Организация</h3>
-                <div className="inputGroupFull">
-                    <input 
-                      type="text" 
-                      placeholder="Введите название организации" 
-                      className="inputFull"
-                      name="organizationName"
-                      value={formData.organizationName}
-                      onChange={handleChange}
-                      required
-                    />
-                </div>
-                
-                {/* Регион (2 выпадашки) */}
-                <h3 className="sectionTitle">Регион</h3>
-                <div className="rowTwo"> 
-                    
-                    {/* 1. Регион/Область (Топ-уровень) */}
-                    <div className="inputGroup">
-                        <select 
-                          className="select"
-                          name="region" // Используем 'region' для Области/Города
-                          value={formData.region}
-                          onChange={handleChange}
-                          required
-                        >
-                            <option value="" disabled>Выберите регион</option>
-                            {ALL_REGIONS.map((regionName) => (
-                                <option key={regionName} value={regionName}>
-                                    {regionName}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+  const field = (
+    key: keyof FormState,
+    label: string,
+    options: { type?: string; placeholder?: string; optional?: boolean; inputMode?: 'numeric' | 'tel' | 'email'; maxLength?: number; autoComplete?: string } = {},
+  ) => (
+    <label className={`reg-field${errorOf(key) ? ' reg-field--error' : ''}`}>
+      <span className="reg-label">
+        {label}
+        {options.optional && <em>необязательно</em>}
+      </span>
+      <input
+        type={options.type ?? 'text'}
+        value={String(form[key])}
+        placeholder={options.placeholder}
+        inputMode={options.inputMode}
+        maxLength={options.maxLength}
+        autoComplete={options.autoComplete}
+        onChange={(event) => update(key, event.target.value as never)}
+        onBlur={() => touch(key)}
+      />
+      {errorOf(key) && <span className="reg-error">{errorOf(key)}</span>}
+    </label>
+  );
 
-                    {/* 2. Город/Населенный пункт/Район (Зависит от Региона) */}
-                    <div className="inputGroup">
-                        <select 
-                          className="select"
-                          name="city" // Используем 'city' для зависимого города/района
-                          value={formData.city}
-                          onChange={handleChange}
-                          required
-                          disabled={!formData.region} // Деактивировано, пока не выбран Регион
-                        >
-                            <option value="" disabled>Выберите город/район</option>
-                            {dependentCitiesList.map((cityName) => (
-                                <option key={cityName} value={cityName}>
-                                    {cityName}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-
-                {/* Адрес (4 поля) */}
-                <h3 className="sectionTitle">Адрес</h3>
-                <div className="rowFour">
-                    <div className="inputGroup">
-                        <input 
-                          type="text" 
-                          placeholder="Район" 
-                          className="input"
-                          name="district"
-                          value={formData.district}
-                          onChange={handleChange}
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="text" 
-                          placeholder="Улица" 
-                          className="input"
-                          name="street"
-                          value={formData.street}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="text" 
-                          placeholder="№ Улица" 
-                          className="input"
-                          name="streetNumber"
-                          value={formData.streetNumber}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="text" 
-                          placeholder="Почтовый Индекс" 
-                          className="input"
-                          name="postalCode"
-                          value={formData.postalCode}
-                          onChange={handleChange}
-                        />
-                    </div>
-                </div>
-            </div>
-
-            {/* Группа 2: Контактная информация (телефон, email, факс) */}
-            <div className="section">
-                <h3 className="sectionTitle">Контактная информация</h3>
-                <div className="rowThree">
-                    <div className="inputGroup">
-                        <input 
-                          type="tel" 
-                          placeholder="Телефон" 
-                          className="input"
-                          name="orgPhone"
-                          value={formData.orgPhone}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="email" 
-                          placeholder="Email" 
-                          className="input"
-                          name="orgEmail"
-                          value={formData.orgEmail}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="tel" 
-                          placeholder="Факс" 
-                          className="input"
-                          name="orgFax"
-                          value={formData.orgFax}
-                          onChange={handleChange}
-                        />
-                    </div>
-                </div>
-            </div>
-            
-            {/* Группа 3: Информация о первом руководителе */}
-            <div className="section">
-                <h3 className="sectionTitle">Информация о первом руководителе</h3>
-                
-                {/* Фамилия, Имя, Отчество (3 колонки) */}
-                <div className="rowThree">
-                    <div className="inputGroup">
-                        <label className="label">Фамилия</label>
-                        <input 
-                          type="text" 
-                          className="input"
-                          name="lastName"
-                          value={formData.lastName}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <label className="label">Имя</label>
-                        <input 
-                          type="text" 
-                          className="input"
-                          name="firstName"
-                          value={formData.firstName}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <label className="label">Отчество</label>
-                        <input 
-                          type="text" 
-                          className="input"
-                          name="middleName"
-                          value={formData.middleName}
-                          onChange={handleChange}
-                        />
-                    </div>
-                </div>
-                
-                {/* ИИН, Должность (2 колонки) */}
-                <div className="rowTwo">
-                    <div className="inputGroup">
-                        <label className="label">ИИН</label>
-                        <input 
-                          type="text" 
-                          className="input"
-                          name="iin"
-                          value={formData.iin}
-                          onChange={handleChange}
-                          required
-                          maxLength={12}
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <label className="label">Должность</label>
-                        <input 
-                          type="text" 
-                          className="input"
-                          name="position"
-                          value={formData.position}
-                          onChange={handleChange}
-                          required
-                        />
-                    </div>
-                </div>
-                
-                {/* Контактная информация (3 телефона) */}
-                <h3 className="sectionTitle">Контактная информация</h3>
-                <div className="rowThree">
-                    <div className="inputGroup">
-                        <input 
-                          type="tel" 
-                          placeholder="Основной телефон" 
-                          className="input"
-                          name="headOfficePhone"
-                          value={formData.headOfficePhone}
-                          onChange={handleChange}
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="tel"  
-                          placeholder="Сотовый телефон" 
-                          className="input"
-                          name="headMobilePhone"
-                          value={formData.headMobilePhone}
-                          onChange={handleChange}
-                        />
-                    </div>
-                    <div className="inputGroup">
-                        <input 
-                          type="tel" 
-                          placeholder="Городской телефон" 
-                          className="input"
-                          name="headCityPhone"
-                          value={formData.headCityPhone}
-                          onChange={handleChange}
-                        />
-                    </div>
-                </div>
-            </div>
-
-            {/* Группа 4: Email / Пароль (Авторизация) */}
-            <div className="section">
-                <h3 className="sectionTitle">Email / Логин</h3>
-                
-                <div className="inputGroupFull">
-                    <input 
-                      type="email" 
-                      placeholder="Введите ваш e-mail" 
-                      className="inputFull"
-                      name="loginEmail"
-                      value={formData.loginEmail}
-                      onChange={handleChange}
-                      required
-                    />
-                </div>
-                
-                <h3 className="sectionTitle">Пароль</h3>
-                <div className="inputGroupFull">
-                    <input 
-                      type="password" 
-                      placeholder="Задайте пароль" 
-                      className="inputFull"
-                      name="password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      required
-                      minLength={8}
-                    />
-                </div>
-                
-                <h3 className="sectionTitle">Подтверждение пароля</h3>
-                <div className="inputGroupFull">
-                    <input 
-                      type="password" 
-                      placeholder="Повторите пароль" 
-                      className="inputFull"
-                      name="passwordConfirm"
-                      value={formData.passwordConfirm}
-                      onChange={handleChange}
-                      required
-                      minLength={8}
-                    />
-                </div>
-            </div>
-
-            {/* Соглашение и Кнопки */}
-            <div className="footerActions">
-                <div className="agreementCheckbox">
-                    <input 
-                      type="checkbox" 
-                      id="consent"
-                      name="consent"
-                      checked={formData.consent}
-                      onChange={handleChange}
-                    />
-                    <label htmlFor="consent">Я соглашаюсь с политикой конфиденциальности и обработки персональных данных.</label>
-                </div>
-                
-                <button type="submit" className="primaryButton" disabled={isSubmitting}>
-                  {isSubmitting ? 'Регистрируем...' : 'Зарегистрироваться'}
-                </button>
-                <Link to="/login" className="secondaryLink">
-                    Войти
-                </Link>
-            </div>
-
-        </form>
+  if (registered) {
+    const pendingLegal = registered.type === 'LEGAL_ENTITY';
+    return (
+      <div className="reg-page">
+        <div className="reg-success">
+          <CheckCircle2 size={48} className="reg-success-icon" />
+          <h1>Учётная запись создана</h1>
+          {pendingLegal ? (
+            <p>
+              {registered.signed
+                ? 'Заявка подписана ЭЦП и передана на проверку сведений об организации и полномочиях.'
+                : 'Заявка передана на проверку сведений об организации и полномочиях.'}{' '}
+              До подтверждения доступны просмотр, поиск, графики и скачивание графиков как изображений. Экспорт данных
+              откроется после проверки.
+            </p>
+          ) : (
+            <p>Доступны все разрешённые разделы, поиск, фильтры, графики и скачивание графиков как изображений.</p>
+          )}
+          <button type="button" className="reg-primary" onClick={() => navigate('/')}>
+            Перейти к данным
+          </button>
+        </div>
       </div>
-      
+    );
+  }
+
+  const busy = submitState !== 'idle';
+
+  return (
+    <div className="reg-page">
+      <div className="reg-layout">
+        <div className="reg-main">
+          <header className="reg-header">
+            <h1>Регистрация</h1>
+            <p>
+              Уже есть учётная запись? <Link to="/login">Войти</Link>
+            </p>
+          </header>
+
+          <div className="reg-type" role="radiogroup" aria-label="Тип учётной записи">
+            {(
+              [
+                { type: 'LEGAL_ENTITY', title: 'Юридическое лицо', text: 'Полный доступ и экспорт PDF', Icon: Building2 },
+                { type: 'INDIVIDUAL', title: 'Физическое лицо', text: 'Просмотр и графики, без выгрузки', Icon: User },
+              ] as const
+            ).map(({ type, title, text, Icon }) => (
+              <button
+                key={type}
+                type="button"
+                role="radio"
+                aria-checked={accountType === type}
+                className={`reg-type-option${accountType === type ? ' is-active' : ''}`}
+                onClick={() => {
+                  setAccountType(type);
+                  setFormError(null);
+                }}
+              >
+                <Icon size={22} />
+                <span>
+                  <strong>{title}</strong>
+                  <small>{text}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <form className="reg-form" onSubmit={(event) => event.preventDefault()} noValidate>
+            <section className="reg-card">
+              <h2>Способ идентификации</h2>
+              <div className="reg-methods">
+                <div className="reg-method is-available">
+                  <KeyRound size={20} />
+                  <div>
+                    <strong>{isLegal ? 'ЭЦП уполномоченного представителя юридического лица' : 'ЭЦП физического лица'}</strong>
+                    <small>Подписание через NCALayer при отправке заявки</small>
+                  </div>
+                </div>
+                <div className="reg-method is-soon">
+                  <ShieldCheck size={20} />
+                  <div>
+                    <strong>{isLegal ? 'Через АИС НЦГНТЭ' : 'ЦНП Astana Hub'}</strong>
+                    <small>Интеграция в разработке</small>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {isLegal && (
+              <section className="reg-card">
+                <h2>Организация</h2>
+                <div className="reg-grid reg-grid--bin">
+                  <label className={`reg-field${errorOf('bin') ? ' reg-field--error' : ''}`}>
+                    <span className="reg-label">БИН</span>
+                    <div className="reg-bin">
+                      <input
+                        value={form.bin}
+                        inputMode="numeric"
+                        maxLength={12}
+                        placeholder="12 цифр"
+                        onChange={(event) => update('bin', event.target.value.replace(/\D/g, '').slice(0, 12))}
+                        onBlur={() => touch('bin')}
+                      />
+                      <span className="reg-bin-status" aria-live="polite">
+                        {orgLookup === 'loading' && <Loader2 size={16} className="reg-spin" />}
+                        {isValidKzIdentifier(form.bin) && orgLookup !== 'loading' && <Check size={16} />}
+                      </span>
+                    </div>
+                    {errorOf('bin') && <span className="reg-error">{errorOf('bin')}</span>}
+                    {orgLookup === 'found' && (
+                      <span className="reg-hint reg-hint--ok">Организация уже зарегистрирована — данные заполнены</span>
+                    )}
+                  </label>
+                  {field('organizationName', 'Наименование организации', { placeholder: 'Полное наименование' })}
+                </div>
+                <div className="reg-grid">
+                  <label className={`reg-field${errorOf('region') ? ' reg-field--error' : ''}`}>
+                    <span className="reg-label">Регион</span>
+                    <select value={form.region} onChange={(event) => update('region', event.target.value)} onBlur={() => touch('region')}>
+                      <option value="">Выберите регион</option>
+                      {KZ_REGION_NAMES.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                    {errorOf('region') && <span className="reg-error">{errorOf('region')}</span>}
+                  </label>
+                  <label className="reg-field">
+                    <span className="reg-label">
+                      Город / район <em>необязательно</em>
+                    </span>
+                    <select value={form.city} disabled={!form.region} onChange={(event) => update('city', event.target.value)}>
+                      <option value="">{form.region ? 'Выберите город/район' : 'Сначала выберите регион'}</option>
+                      {cities.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="reg-grid reg-grid--address">
+                  {field('street', 'Улица', { optional: true })}
+                  {field('house', 'Дом', { optional: true })}
+                  {field('postalCode', 'Индекс', { optional: true, inputMode: 'numeric', maxLength: 6 })}
+                </div>
+                <div className="reg-grid">
+                  {field('orgPhone', 'Телефон организации', { inputMode: 'tel', placeholder: '+7 717 200 00 00' })}
+                  {field('orgEmail', 'E-mail организации', { inputMode: 'email', placeholder: 'info@org.kz' })}
+                </div>
+              </section>
+            )}
+
+            <section className="reg-card">
+              <h2>{isLegal ? 'Уполномоченный представитель' : 'Личные данные'}</h2>
+              <div className="reg-grid reg-grid--name">
+                {field('lastName', 'Фамилия', { autoComplete: 'family-name' })}
+                {field('firstName', 'Имя', { autoComplete: 'given-name' })}
+                {field('middleName', 'Отчество', { optional: true, autoComplete: 'additional-name' })}
+              </div>
+              <div className="reg-grid">
+                {isLegal && field('position', 'Должность', { placeholder: 'Например, руководитель отдела' })}
+                {field('phone', 'Телефон', { inputMode: 'tel', placeholder: '+7 701 000 00 00', autoComplete: 'tel' })}
+              </div>
+            </section>
+
+            <section className="reg-card">
+              <h2>Вход в систему</h2>
+              <div className="reg-grid">
+                {field('email', isLegal ? 'E-mail представителя (логин)' : 'E-mail (логин)', {
+                  inputMode: 'email',
+                  autoComplete: 'email',
+                })}
+              </div>
+              <div className="reg-grid">
+                <label className={`reg-field${errorOf('password') ? ' reg-field--error' : ''}`}>
+                  <span className="reg-label">Пароль</span>
+                  <div className="reg-password">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      autoComplete="new-password"
+                      onChange={(event) => update('password', event.target.value)}
+                      onBlur={() => touch('password')}
+                    />
+                    <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}>
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                  {form.password && (
+                    <span className="reg-strength" data-score={strength.score}>
+                      <span className="reg-strength-bar">
+                        <span style={{ width: `${(strength.score / 4) * 100}%` }} />
+                      </span>
+                      {strength.label}
+                    </span>
+                  )}
+                  {errorOf('password') && <span className="reg-error">{errorOf('password')}</span>}
+                </label>
+                <label className={`reg-field${errorOf('passwordConfirm') ? ' reg-field--error' : ''}`}>
+                  <span className="reg-label">Повторите пароль</span>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.passwordConfirm}
+                    autoComplete="new-password"
+                    onChange={(event) => update('passwordConfirm', event.target.value)}
+                    onBlur={() => touch('passwordConfirm')}
+                  />
+                  {errorOf('passwordConfirm') && <span className="reg-error">{errorOf('passwordConfirm')}</span>}
+                </label>
+              </div>
+            </section>
+
+            <label className={`reg-consent${errorOf('consent') ? ' reg-field--error' : ''}`}>
+              <input type="checkbox" checked={form.consent} onChange={(event) => update('consent', event.target.checked)} onBlur={() => touch('consent')} />
+              <span>
+                Я соглашаюсь с <Link to="/privacy-policy">политикой конфиденциальности</Link> и обработкой персональных данных
+              </span>
+            </label>
+
+            {formError && (
+              <p className="reg-form-error" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <div className="reg-actions">
+              <button type="button" className="reg-primary" disabled={busy} onClick={() => void submit(true)}>
+                {submitState === 'signing' ? (
+                  <>
+                    <Loader2 size={18} className="reg-spin" /> Подпишите в окне NCALayer…
+                  </>
+                ) : submitState === 'submitting' ? (
+                  <>
+                    <Loader2 size={18} className="reg-spin" /> Отправляем…
+                  </>
+                ) : (
+                  <>
+                    <KeyRound size={18} /> Подписать ЭЦП и зарегистрироваться
+                  </>
+                )}
+              </button>
+              <button type="button" className="reg-secondary" disabled={busy} onClick={() => void submit(false)}>
+                Зарегистрироваться без ЭЦП
+              </button>
+            </div>
+            <p className="reg-note">
+              {isLegal
+                ? 'Без ЭЦП учётная запись создаётся сразу, а экспорт данных откроется после проверки сведений об организации.'
+                : 'Без ЭЦП учётная запись создаётся сразу с правами физического лица.'}
+            </p>
+          </form>
+        </div>
+
+        <aside className="reg-aside" aria-label="Что даёт регистрация">
+          <h2>Что даёт регистрация</h2>
+          <table className="reg-access">
+            <thead>
+              <tr>
+                <th />
+                <th className={!isLegal ? 'is-current' : ''}>Физлицо</th>
+                <th className={isLegal ? 'is-current' : ''}>Юрлицо</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ACCESS_ROWS.map((row) => (
+                <tr key={row.label}>
+                  <td>{row.label}</td>
+                  {[row.individual, row.legal].map((allowed, index) => (
+                    <td key={index} className={(index === 1) === isLegal ? 'is-current' : ''}>
+                      {allowed ? <Check size={16} className="reg-yes" /> : <X size={16} className="reg-no" />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>Без регистрации доступны главная страница и по 5 записей в разделах «Проекты» и «Сотрудники».</p>
+        </aside>
+      </div>
     </div>
   );
-}
+};
 
 export default RegistrationPage;

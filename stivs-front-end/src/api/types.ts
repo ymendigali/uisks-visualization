@@ -12,6 +12,66 @@ export interface ApiUser {
   role?: UserRole;
 }
 
+// Access levels (ВНТИ access spec): the backend enforces them; the UI only adapts to them.
+export type AccessLevel = 'PREVIEW' | 'INDIVIDUAL' | 'LEGAL_ENTITY' | 'STAFF';
+export type AccountType = 'INDIVIDUAL' | 'LEGAL_ENTITY';
+export type Permission = 'view_full' | 'view_charts' | 'download_image' | 'export_pdf' | 'bulk_export';
+export type VerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected';
+
+export interface AccountView {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+  accountType: AccountType | null;
+  position: string | null;
+  phone: string | null;
+  verificationStatus: VerificationStatus;
+  verificationMethod: string | null;
+  organization: { bin: string; name: string; region: string | null; city: string | null } | null;
+  accessLevel: AccessLevel;
+  permissions: Permission[];
+  pendingVerification: boolean;
+}
+
+export interface RegistrationPayload {
+  accountType: AccountType;
+  email: string;
+  password: string;
+  lastName: string;
+  firstName: string;
+  middleName?: string;
+  phone: string;
+  consent: true;
+  position?: string;
+  organization?: {
+    bin: string;
+    name: string;
+    region: string;
+    city?: string;
+    street?: string;
+    house?: string;
+    postalCode?: string;
+    phone: string;
+    email: string;
+  };
+  ecp?: { signature: string; signedData: string };
+}
+
+export interface OrganizationLookup {
+  found: boolean;
+  source: string | null;
+  organization?: {
+    bin: string;
+    name: string;
+    region: string | null;
+    city: string | null;
+    street: string | null;
+    house: string | null;
+    postalCode: string | null;
+  };
+}
+
 export interface AuthResponse {
   token: string;
   role?: UserRole;

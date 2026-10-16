@@ -70,11 +70,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers['Content-Type'] = 'application/json';
   }
 
-  if (auth) {
-    const token = authStorage.getToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
+  // The token goes with every request: data endpoints return a 5-record preview to anonymous
+  // visitors, so the backend must know who is signed in. `auth` is kept for call sites
+  // that require a signed-in user.
+  const token = authStorage.getToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  } else if (auth) {
+    throw new ApiError(401, 'Необходимо войти в систему');
   }
 
   const response = await fetch(buildUrl(path), {

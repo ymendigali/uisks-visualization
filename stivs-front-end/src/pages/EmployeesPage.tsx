@@ -10,6 +10,9 @@ import type { BackendEmployee } from '../api/types';
 import { H_INDEX_RANGE_BY_GROUP, useEmployeesData } from '../hooks/useEmployeesData';
 import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
 import PageLoader from '../components/PageLoader/PageLoader';
+import PreviewNotice from '../components/Access/PreviewNotice';
+import { useAccess } from '../context/AccessContext';
+import { ApiError } from '../api/client';
 import Pagination from '../components/Pagination/Pagination';
 import DualScroll from '../components/DualScroll/DualScroll';
 import { exportPdfReport } from '../utils/exportPdfReport';
@@ -249,6 +252,9 @@ const EmployeesPage: React.FC = () => {
   }));
   const [isColumnPickerOpen, setIsColumnPickerOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const { level, can } = useAccess();
+  const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
   const columnPickerRef = useRef<HTMLDivElement | null>(null);
 
   const regionNameById = useMemo(() => {
@@ -617,17 +623,20 @@ const EmployeesPage: React.FC = () => {
     }
 
     setIsExporting(true);
+    setExportError(null);
     try {
       const selectedRegionName =
         appliedFilters.regionId === 'all'
           ? (selectedRegionId === 'national' ? undefined : (regionNameById[selectedRegionId] ?? undefined))
           : (regionNameById[appliedFilters.regionId] ?? undefined);
       const hIndexRange = H_INDEX_RANGE_BY_GROUP[appliedFilters.hIndexGroup];
-      const exportLimit = Math.min(Math.max(pageMeta.total, 1), 10000);
+      // The backend enforces the bulk-export limit and rights; the whole filtered set is requested.
+      const exportLimit = Math.max(pageMeta.total, 1);
 
       const response = await employeesApi.list({
         page: 1,
         limit: exportLimit,
+        export: 'pdf',
         searchTerm: appliedFilters.searchTerm || undefined,
         region: selectedRegionName,
         position: appliedFilters.position === 'all' ? undefined : appliedFilters.position,
@@ -662,6 +671,7 @@ const EmployeesPage: React.FC = () => {
         rows: exportedEmployees.map((employee) => activeColumns.map((column) => getEmployeeCellText(column.key, employee))),
       });
     } catch (error) {
+      setExportError(error instanceof ApiError ? error.message : 'Не удалось сформировать отчёт');
       console.error('Не удалось сформировать отчёт по сотрудникам', error);
     } finally {
       setIsExporting(false);
@@ -689,11 +699,14 @@ const EmployeesPage: React.FC = () => {
             type="button"
             className="employees-header-button"
             onClick={handleExportReport}
-            disabled={isExporting}
+            disabled={isExporting || !can('export_pdf')}
+            title={can('export_pdf') ? undefined : exportHint}
           >
             <Download size={18} />
             {isExporting ? t('button_export_report_pending') : t('button_export_report')}
           </button>
+          {!can('export_pdf') && <span className="access-export-hint">{exportHint}</span>}
+          {exportError && <span className="access-export-error" role="alert">{exportError}</span>}
         </div>
       </header>
 
@@ -996,6 +1009,7 @@ const EmployeesPage: React.FC = () => {
         </aside>
 <main className="employees-main">
           <section className="employees-table-section">
+            {level === 'PREVIEW' && <PreviewNotice total={pageMeta.total} />}
             <div className="employees-sort-bar">
               <label htmlFor="employees-sort">{t('employees_sort_label')}</label>
               <select

@@ -12,11 +12,14 @@ import { ApiError } from '../api/client';
 import { dashboardApi } from '../api/services';
 import type { DashboardFilterOptions, DashboardRegionSummary, DashboardSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
+import PreviewNotice from '../components/Access/PreviewNotice';
+import { useAccess } from '../context/AccessContext';
 import { translatePriority } from '../utils/dataTranslations';
 
 const HomePage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { selectedRegionId, selectedRegion, setSelectedRegionId } = useRegionContext();
+  const { level } = useAccess();
   const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
   const [dashboardFilters, setDashboardFilters] = useState<DashboardFilterOptions>({
     priority: [],
@@ -429,36 +432,43 @@ const HomePage: React.FC = () => {
         </div>
       </section>
 
-      <section className="stats-section" aria-label={t('stats_section_title')}>
-        {isDashboardLoading ? (
-          <PageLoader />
-        ) : (
-        <div className="stats-grid">
-          {summaryCards.map((stat) => (
-            <Link key={stat.title} to={stat.path} className="stat-card">
-              <div className="stat-icon" aria-hidden="true">
-                {stat.icon}
-              </div>
-              <div className="stat-content">
-                <h3>{stat.title}</h3>
-                <div className="stat-main">
-                  <span className="stat-value">{stat.value}</span>
-                  <span className="stat-unit">{stat.unit}</span>
-                </div>
-                <div className="stat-items">
-                  {stat.details.map((detail) => (
-                    <div key={detail.label} className="stat-item">
-                      <span className="stat-item-value">{detail.value}</span>
-                      <span className="stat-item-label">{detail.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Link>
-          ))}
+      {/* Preview (spec §4): only the top three blocks — filters, map and the summary. */}
+      {level === 'PREVIEW' ? (
+        <div className="home-preview-notice">
+          <PreviewNotice lead="Подробная статистика по проектам, публикациям, сотрудникам и финансам доступна после входа." />
         </div>
-        )}
-      </section>
+      ) : (
+        <section className="stats-section" aria-label={t('stats_section_title')}>
+          {isDashboardLoading ? (
+            <PageLoader />
+          ) : (
+          <div className="stats-grid">
+            {summaryCards.map((stat) => (
+              <Link key={stat.title} to={stat.path} className="stat-card">
+                <div className="stat-icon" aria-hidden="true">
+                  {stat.icon}
+                </div>
+                <div className="stat-content">
+                  <h3>{stat.title}</h3>
+                  <div className="stat-main">
+                    <span className="stat-value">{stat.value}</span>
+                    <span className="stat-unit">{stat.unit}</span>
+                  </div>
+                  <div className="stat-items">
+                    {stat.details.map((detail) => (
+                      <div key={detail.label} className="stat-item">
+                        <span className="stat-item-value">{detail.value}</span>
+                        <span className="stat-item-label">{detail.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

@@ -1,0 +1,174 @@
+.access-locked {
+  display: flex;
+  justify-content: center;
+  padding: 3rem 1rem 5rem;
+}
+
+.access-locked-card {
+  max-width: 520px;
+  width: 100%;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 24px;
+  padding: 2.5rem 2rem;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.08);
+}
+
+.access-locked-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  margin-bottom: 1rem;
+}
+
+.access-locked-card h1 {
+  margin: 0 0 0.6rem;
+  font-size: 1.6rem;
+  color: #1e3a8a;
+}
+
+.access-locked-card p {
+  margin: 0 0 1.5rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.access-locked-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.access-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.7rem 1.4rem;
+  border-radius: 12px;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  color: #1d4ed8;
+  font-weight: 600;
+  text-decoration: none;
+  background: #ffffff;
+}
+
+.access-button--primary {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.access-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  background: #eff6ff;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  color: #1e3a8a;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.access-preview svg {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+}
+
+.access-preview a {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.chart-download {
+  position: relative;
+  display: inline-flex;
+}
+
+.chart-download-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.chart-download-toggle:hover {
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.chart-download-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 90px;
+  padding: 0.25rem;
+  background: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 10px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.12);
+}
+
+.chart-download-menu button {
+  padding: 0.45rem 0.6rem;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  text-align: left;
+  font-weight: 600;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.chart-download-menu button:hover {
+  background: #eff6ff;
+}
+
+.access-export-hint,
+.access-export-error {
+  display: block;
+  margin-top: 0.35rem;
+  max-width: 240px;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.access-export-hint {
+  color: #64748b;
+}
+
+.access-export-error {
+  color: #b91c1c;
+}
+
+.downloadable-chart {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.downloadable-chart-action {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 5;
+}

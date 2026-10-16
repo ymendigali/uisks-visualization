@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import AdminAccountsPanel from '../components/Admin/AdminAccountsPanel';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../utils/metrics';
 import './AdminPage.css';
@@ -161,8 +162,6 @@ const SessionsTrendChart: React.FC<SessionsChartProps> = ({ data, color = '#2563
 const AdminPage: React.FC = () => {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
-  const [roleFilter, setRoleFilter] = useState<Role | 'all'>('all');
-  const [search, setSearch] = useState('');
 
   const summaryCards = useMemo(
     () => [
@@ -247,30 +246,6 @@ const AdminPage: React.FC = () => {
     [t],
   );
 
-  const roleLabels: Record<Role, string> = {
-    admin: t('admin_users_role_admin'),
-    editor: t('admin_users_role_editor'),
-    viewer: t('admin_users_role_viewer'),
-  };
-
-  const statusLabels: Record<UserStatus, string> = {
-    active: t('admin_status_active'),
-    invited: t('admin_status_invited'),
-    suspended: t('admin_status_suspended'),
-  };
-
-  const filteredUsers = useMemo(() => {
-    return ADMIN_USERS.filter((user) => {
-      const matchesRole = roleFilter === 'all' || user.role === roleFilter;
-      const query = search.trim().toLowerCase();
-      const matchesSearch =
-        query.length === 0 ||
-        user.name.toLowerCase().includes(query) ||
-        user.email.toLowerCase().includes(query);
-      return matchesRole && matchesSearch;
-    });
-  }, [roleFilter, search]);
-
   const totalUsers = ADMIN_USERS.length;
   const activeUsers = ADMIN_USERS.filter((user) => user.status === 'active').length;
   const pendingUsers = ADMIN_USERS.filter((user) => user.status === 'invited').length;
@@ -284,13 +259,6 @@ const AdminPage: React.FC = () => {
     [activeUsers, pendingUsers, t, totalUsers],
   );
 
-  const roleFilters = [
-    { id: 'all', label: t('admin_users_role_all') },
-    { id: 'admin', label: t('admin_users_role_admin') },
-    { id: 'editor', label: t('admin_users_role_editor') },
-    { id: 'viewer', label: t('admin_users_role_viewer') },
-  ];
-
   return (
     <div className="admin-page">
       <header className="admin-header">
@@ -299,7 +267,7 @@ const AdminPage: React.FC = () => {
           <h1>{t('admin_page_header')}</h1>
         </div>
         <div className="admin-header-actions">
-          <button type="button" className="admin-ghost" onClick={() => setSearch((prev) => prev)}>
+          <button type="button" className="admin-ghost" onClick={() => window.location.reload()}>
             {t('admin_refresh_button')}
           </button>
           <button type="button" className="admin-primary">
@@ -319,7 +287,6 @@ const AdminPage: React.FC = () => {
             onClick={() => setActiveTab(tab)}
           >
             <span>{t(tab === 'dashboard' ? 'admin_tab_dashboard' : 'admin_tab_users')}</span>
-            {tab === 'users' && <small>{totalUsers}</small>}
           </button>
         ))}
       </div>
@@ -419,86 +386,7 @@ const AdminPage: React.FC = () => {
         </>
       )}
 
-      {activeTab === 'users' && (
-        <section className="admin-users-panel">
-          <div className="admin-users-toolbar">
-            <div className="admin-role-filters" role="group" aria-label={t('admin_users_title')}>
-              {roleFilters.map((filter) => (
-                <button
-                  key={filter.id}
-                  type="button"
-                  className={`admin-role-chip${roleFilter === filter.id ? ' is-active' : ''}`}
-                  onClick={() => setRoleFilter(filter.id as Role | 'all')}
-                >
-                  {filter.label}
-                </button>
-              ))}
-            </div>
-            <label className="admin-users-search">
-              <input
-                type="search"
-                placeholder={t('admin_users_search_placeholder')}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
-          </div>
-
-          <div className="admin-users-stats">
-            {userStats.map((stat) => (
-              <div key={stat.label}>
-                <span>{stat.label}</span>
-                <strong>{stat.value}</strong>
-              </div>
-            ))}
-          </div>
-
-          <div className="admin-users-table-wrapper">
-            <table className="admin-users-table">
-              <thead>
-                <tr>
-                  <th>{t('admin_users_col_name')}</th>
-                  <th>{t('admin_users_col_email')}</th>
-                  <th>{t('admin_users_col_role')}</th>
-                  <th>{t('admin_users_col_status')}</th>
-                  <th>{t('admin_users_col_last_active')}</th>
-                  <th>{t('admin_users_col_permissions')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user) => (
-                  <tr key={user.id}>
-                    <td>
-                      <div className="admin-user-name">
-                        <strong>{user.name}</strong>
-                        <span>{user.location}</span>
-                      </div>
-                    </td>
-                    <td>{user.email}</td>
-                    <td>
-                      <span className={`role-pill role-${user.role}`}>{roleLabels[user.role]}</span>
-                    </td>
-                    <td>
-                      <span className={`status-pill status-${user.status}`}>{statusLabels[user.status]}</span>
-                    </td>
-                    <td>{user.lastActive}</td>
-                    <td>{t('admin_users_permissions', { count: user.permissions })}</td>
-                    <td className="admin-actions">
-                      <button type="button" className="admin-link-button">
-                        {t('admin_action_view')}
-                      </button>
-                      <button type="button" className="admin-link-button muted">
-                        {t('admin_action_disable')}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      {activeTab === 'users' && <AdminAccountsPanel />}
     </div>
   );
 };

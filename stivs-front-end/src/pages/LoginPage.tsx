@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Loader2, LogIn } from 'lucide-react';
 import './LoginPage.css';
 import { ApiError } from '../api/client';
 import { authApi } from '../api/services';
+import { useAccess } from '../context/AccessContext';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { signIn } = useAccess();
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -17,11 +21,10 @@ const LoginPage = () => {
     setIsSubmitting(true);
     try {
       const response = await authApi.login(email, password);
-      authApi.persistAuth(response);
+      await signIn(response);
       navigate('/');
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Не удалось выполнить вход.';
-      setFormError(message);
+      setFormError(error instanceof ApiError ? error.message : 'Не удалось выполнить вход.');
     } finally {
       setIsSubmitting(false);
     }
@@ -31,14 +34,20 @@ const LoginPage = () => {
     <div className="login-page-container">
       <div className="login-form-card">
         <h2>Вход в личный кабинет</h2>
-        {formError && <p className="form-error" role="alert">{formError}</p>}
+        <p className="login-subtitle">Полный доступ к данным ЕИСНК</p>
+        {formError && (
+          <p className="form-error" role="alert">
+            {formError}
+          </p>
+        )}
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="email">Email</label>
+            <label htmlFor="email">E-mail</label>
             <input
               type="email"
               id="email"
-              placeholder="Введите ваш e-mail"
+              autoComplete="email"
+              placeholder="name@example.kz"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -47,14 +56,24 @@ const LoginPage = () => {
 
           <div className="form-group">
             <label htmlFor="password">Пароль</label>
-            <input
-              type="password"
-              id="password"
-              placeholder="Введите ваш пароль"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <div className="login-password">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="password"
+                autoComplete="current-password"
+                placeholder="Введите пароль"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
+            </div>
           </div>
 
           <div className="form-options">
@@ -64,16 +83,18 @@ const LoginPage = () => {
           </div>
 
           <button type="submit" className="login-button" disabled={isSubmitting}>
-            {isSubmitting ? 'Входим...' : 'Войти'}
+            {isSubmitting ? <Loader2 size={18} className="login-spin" /> : <LogIn size={18} />}
+            {isSubmitting ? 'Входим…' : 'Войти'}
           </button>
         </form>
 
         <p className="privacy-policy-text">
-          Нажимая кнопку "Войти", я соглашаюсь с политикой
-          <Link to="/privacy-policy"> конфиденциальности</Link> и обработкой персональных данных.
+          Нажимая «Войти», я соглашаюсь с <Link to="/privacy-policy">политикой конфиденциальности</Link> и обработкой
+          персональных данных.
         </p>
 
         <div className="register-link-container">
+          <span>Нет учётной записи?</span>
           <Link to="/register" className="register-link">
             Зарегистрироваться
           </Link>

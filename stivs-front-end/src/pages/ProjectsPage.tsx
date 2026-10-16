@@ -8,6 +8,9 @@ import { mapRegionToId, projectsApi } from '../api/services';
 import type { BackendProject } from '../api/types';
 import { useProjectsData } from '../hooks/useProjectsData';
 import PageLoader from '../components/PageLoader/PageLoader';
+import PreviewNotice from '../components/Access/PreviewNotice';
+import { useAccess } from '../context/AccessContext';
+import { ApiError } from '../api/client';
 import Pagination from '../components/Pagination/Pagination';
 import YearRangeFilter from '../components/YearRangeFilter/YearRangeFilter';
 import DualScroll from '../components/DualScroll/DualScroll';
@@ -328,6 +331,9 @@ const ProjectsPage: React.FC = () => {
 	);
 	const [isColumnPickerOpen, setIsColumnPickerOpen] = useState(false);
 	const [isExporting, setIsExporting] = useState(false);
+	const [exportError, setExportError] = useState<string | null>(null);
+	const { level, can } = useAccess();
+	const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
 	const [currentPage, setCurrentPage] = useState(1);
 	const columnPickerRef = useRef<HTMLDivElement | null>(null);
 	const [openDropdown, setOpenDropdown] = useState<DropdownFilterKey | null>(null);
@@ -612,8 +618,10 @@ const ProjectsPage: React.FC = () => {
 		}
 
 		setIsExporting(true);
+		setExportError(null);
 		try {
-			const exportLimit = Math.min(Math.max(pageMeta.total, 1), 10000);
+			// The backend enforces the bulk-export limit and rights; the whole filtered set is requested.
+			const exportLimit = Math.max(pageMeta.total, 1);
 			const response = await projectsApi.list({
 				irn: appliedFilters.irn === 'all' ? undefined : appliedFilters.irn,
 				q: appliedFilters.search || undefined,
@@ -630,6 +638,7 @@ const ProjectsPage: React.FC = () => {
 				endYear: appliedFilters.endYear,
 				page: 1,
 				limit: exportLimit,
+				export: 'pdf',
 			});
 
 			const exportedProjects = response.items.map(toProject);
@@ -651,6 +660,7 @@ const ProjectsPage: React.FC = () => {
 				rows: exportedProjects.map((project) => activeColumns.map((column) => getCellText(column.key, project))),
 			});
 		} catch (error) {
+			setExportError(error instanceof ApiError ? error.message : 'Не удалось сформировать отчёт');
 			console.error('Не удалось сформировать отчёт по проектам', error);
 		} finally {
 			setIsExporting(false);
@@ -758,10 +768,18 @@ const ProjectsPage: React.FC = () => {
 					{loadError && <p className="projects-load-error">{loadError}</p>}
 				</div>
 				<div className="projects-header-actions">
-				<button type="button" className="projects-header-button" onClick={handleExportReport} disabled={isExporting}>
+				<button
+					type="button"
+					className="projects-header-button"
+					onClick={handleExportReport}
+					disabled={isExporting || !can('export_pdf')}
+					title={can('export_pdf') ? undefined : exportHint}
+				>
 					<Download size={18} />
 					{isExporting ? t('projects_export_report_pending') : t('projects_export_report')}
 				</button>
+				{!can('export_pdf') && <span className="access-export-hint">{exportHint}</span>}
+				{exportError && <span className="access-export-error" role="alert">{exportError}</span>}
 				</div>
 			</header>
 
@@ -1038,6 +1056,7 @@ const ProjectsPage: React.FC = () => {
 
 				<main className="projects-main">
 					<section className="projects-table-section">
+						{level === 'PREVIEW' && <PreviewNotice total={pageMeta.total} />}
 						<DualScroll className="projects-table-wrapper">
 							<table className="projects-table">
 								<thead>
