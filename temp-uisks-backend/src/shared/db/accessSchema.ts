@@ -4,6 +4,18 @@ import { Pool } from "pg";
 // same code upgrades a fresh database, a developer copy and production without manual SQL.
 const STATEMENTS = [
   `CREATE EXTENSION IF NOT EXISTS pgcrypto`,
+  // Base users table (same as docker/users-db/init/001_init_users.sql): databases that were
+  // not created from the docker init scripts (e.g. production) may not have it yet.
+  `CREATE TABLE IF NOT EXISTS users (
+     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+     email TEXT UNIQUE NOT NULL,
+     full_name TEXT NOT NULL,
+     password_hash TEXT NOT NULL,
+     role TEXT NOT NULL DEFAULT 'viewer' CHECK (role IN ('admin', 'staff', 'viewer')),
+     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_users_email ON users (email)`,
   // Organizations are identified by BIN; several representatives can belong to one.
   `CREATE TABLE IF NOT EXISTS organizations (
      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
