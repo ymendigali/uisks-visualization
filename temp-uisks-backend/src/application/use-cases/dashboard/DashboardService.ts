@@ -1,6 +1,7 @@
 import { EmployeeRepository, ProjectRepository, ProjectResultRepository } from "../../ports/CatalogRepositories";
 import { DashboardSummary } from "../../../domain/dashboard/DashboardSummary";
 import { MAX_LIMIT } from "../../ports/Pagination";
+import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
 
 type DashboardSummaryFilters = {
   region?: string;
@@ -298,7 +299,16 @@ export class DashboardService {
     };
   }
 
-  async getSummary(filters: DashboardSummaryFilters = {}): Promise<DashboardSummary> {
+  // Summaries are cached per filter set: they aggregate whole tables, and the data only
+  // changes on Excel imports.
+  private readonly summaryCache = new TtlCache<DashboardSummary>(CATALOG_CACHE_TTL_MS);
+
+  getSummary(filters: DashboardSummaryFilters = {}): Promise<DashboardSummary> {
+    const key = JSON.stringify([filters.region ?? "", filters.startYear ?? "", filters.endYear ?? "", filters.priority ?? "", filters.organization ?? ""]);
+    return this.summaryCache.get(key, () => this.computeSummary(filters));
+  }
+
+  private async computeSummary(filters: DashboardSummaryFilters = {}): Promise<DashboardSummary> {
     const { region, startYear: filterStartYear, endYear: filterEndYear, priority, organization } = filters;
 
     const allProjects = (await this.listAllProjects()).filter((item) =>

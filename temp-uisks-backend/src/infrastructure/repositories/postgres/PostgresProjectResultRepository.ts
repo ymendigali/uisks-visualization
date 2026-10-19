@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
 import { ProjectResultRepository } from "../../../application/ports/CatalogRepositories";
 import { ProjectResult } from "../../../domain/catalog/ProjectResult";
 
@@ -45,6 +46,8 @@ const toNumber = (value: unknown): number => {
 export class PostgresProjectResultRepository implements ProjectResultRepository {
   private readonly qualifiedTable: string;
 
+  private readonly cache = new TtlCache<ProjectResult[]>(CATALOG_CACHE_TTL_MS);
+
   constructor(
     private readonly pool: Pool,
     tableName: string
@@ -52,7 +55,12 @@ export class PostgresProjectResultRepository implements ProjectResultRepository 
     this.qualifiedTable = toQualifiedTable(tableName);
   }
 
-  async listAll(): Promise<ProjectResult[]> {
+  // Cached: results only change on Excel imports.
+  listAll(): Promise<ProjectResult[]> {
+    return this.cache.get("all", () => this.loadAll());
+  }
+
+  private async loadAll(): Promise<ProjectResult[]> {
     const exists = await this.pool.query<{ name: string | null }>("SELECT to_regclass($1) AS name", [
       this.qualifiedTable
     ]);

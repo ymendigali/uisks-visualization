@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
 import {
   EmployeeFilterMeta,
   EmployeeFilterOptions,
@@ -226,6 +227,8 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
   private readonly deletedEmployeeIds = new Set<string>();
   private readonly qualifiedTable: string;
 
+  private readonly baseCache = new TtlCache<Employee[]>(CATALOG_CACHE_TTL_MS);
+
   constructor(
     private readonly pool: Pool,
     tableName: string
@@ -282,70 +285,78 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
     };
   }
 
-  private async listAll(filters: EmployeeListFilters): Promise<Employee[]> {
-    const query = `
-      SELECT
-        id, name, position, department, region, email, phone, h_index, academic_degree,
-        scopus_author_id, researcher_id_wos, orcid, gender, citizenship, project_role,
-        mrnti, classifier, project_ids, excel_data->>'H-index SCOPUS' AS h_index_scopus,
-        excel_data->>'1-Т.МРНТИ-УР1' AS mrnti_title
-      FROM ${this.qualifiedTable}
-      -- Employees with a Scopus H-index first (highest first), then the rest alphabetically.
-      ORDER BY
-        CASE WHEN excel_data->>'H-index SCOPUS' ~ '^[0-9]+(\.[0-9]+)?$'
-          THEN (excel_data->>'H-index SCOPUS')::numeric END DESC NULLS LAST,
-        (name ~ '^[А-Яа-яЁё]') DESC,
-        name
-    `;
+  // Whole-table read, cached: the table only changes on Excel imports. Filters run on the
+  // cached rows for every request.
+  private loadBase(): Promise<Employee[]> {
+    return this.baseCache.get("all", async () => {
+      const query = `
+        SELECT
+          id, name, position, department, region, email, phone, h_index, academic_degree,
+          scopus_author_id, researcher_id_wos, orcid, gender, citizenship, project_role,
+          mrnti, classifier, project_ids, excel_data->>'H-index SCOPUS' AS h_index_scopus,
+          excel_data->>'1-Т.МРНТИ-УР1' AS mrnti_title
+        FROM ${this.qualifiedTable}
+        -- Employees with a Scopus H-index first (highest first), then the rest alphabetically.
+        ORDER BY
+          CASE WHEN excel_data->>'H-index SCOPUS' ~ '^[0-9]+(\.[0-9]+)?$'
+            THEN (excel_data->>'H-index SCOPUS')::numeric END DESC NULLS LAST,
+          (name ~ '^[А-Яа-яЁё]') DESC,
+          name
+      `;
 
-    const rows = (await this.pool.query<EmployeeRow>(query)).rows;
+      const rows = (await this.pool.query<EmployeeRow>(query)).rows;
 
-    const base: Employee[] = rows.map((row) => {
-      const hIndex = toNumber(row.h_index);
-      const hIndexScopus = toOptionalNumber(row.h_index_scopus);
-      const region = cleanText(row.region);
+      const base: Employee[] = rows.map((row) => {
+        const hIndex = toNumber(row.h_index);
+        const hIndexScopus = toOptionalNumber(row.h_index_scopus);
+        const region = cleanText(row.region);
 
-      return {
-        id: toStringValue(row.id),
-        name: toStringValue(row.name),
-        position: cleanText(row.position),
-        department: cleanText(row.department),
-        region,
-        email: cleanText(row.email),
-        phone: cleanText(row.phone),
-        avatarUrl: "Не указано",
-        projectsIds: toStringValue(row.project_ids)
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
-        metrics: {
-          hIndex,
-          academicDegree: cleanText(row.academic_degree),
-          degreeGroup: toDegreeGroup(row.academic_degree),
-          scopusAuthorId: cleanText(row.scopus_author_id),
-          researcherIdWos: cleanText(row.researcher_id_wos),
-          orcid: cleanText(row.orcid),
-          age: 0,
-          affiliateType: cleanText(row.department),
-          gender: cleanText(row.gender),
-          citizenship: cleanText(row.citizenship),
-          projectRole: cleanText(row.project_role),
-          hIndexGroup: toHIndexGroup(hIndex),
-          mrnti: cleanText(row.mrnti),
-          mrntiGroup: toMrntiGroup(row.mrnti, row.mrnti_title),
-          classifier: cleanText(row.classifier),
-          status: "подтвержденный",
-          // Omitted when the export has no Scopus H-index for the employee.
-          ...(hIndexScopus !== null ? { hIndexScopus } : {})
-        },
-        bio: "Не указано",
-        publicationsIds: []
-      } satisfies Employee;
+        return {
+          id: toStringValue(row.id),
+          name: toStringValue(row.name),
+          position: cleanText(row.position),
+          department: cleanText(row.department),
+          region,
+          email: cleanText(row.email),
+          phone: cleanText(row.phone),
+          avatarUrl: "Не указано",
+          projectsIds: toStringValue(row.project_ids)
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean),
+          metrics: {
+            hIndex,
+            academicDegree: cleanText(row.academic_degree),
+            degreeGroup: toDegreeGroup(row.academic_degree),
+            scopusAuthorId: cleanText(row.scopus_author_id),
+            researcherIdWos: cleanText(row.researcher_id_wos),
+            orcid: cleanText(row.orcid),
+            age: 0,
+            affiliateType: cleanText(row.department),
+            gender: cleanText(row.gender),
+            citizenship: cleanText(row.citizenship),
+            projectRole: cleanText(row.project_role),
+            hIndexGroup: toHIndexGroup(hIndex),
+            mrnti: cleanText(row.mrnti),
+            mrntiGroup: toMrntiGroup(row.mrnti, row.mrnti_title),
+            classifier: cleanText(row.classifier),
+            status: "подтвержденный",
+            // Omitted when the export has no Scopus H-index for the employee.
+            ...(hIndexScopus !== null ? { hIndexScopus } : {})
+          },
+          bio: "Не указано",
+          publicationsIds: []
+        } satisfies Employee;
+      });
+
+      unifyMrntiGroups(base);
+      return base;
     });
+  }
 
+  private async listAll(filters: EmployeeListFilters): Promise<Employee[]> {
+    const base = await this.loadBase();
     const searchTerm = filters.searchTerm ?? filters.q;
-
-    unifyMrntiGroups(base);
 
     return withOverlay(base, this.localEmployees, this.deletedEmployeeIds).filter((employee) => {
       if (filters.region && !matchesRegion(employee.region, filters.region)) {

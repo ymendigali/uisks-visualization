@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
 import {
   FilterOptionCountString,
   ProjectFilterMeta,
@@ -346,6 +347,8 @@ export class PostgresProjectRepository implements ProjectRepository {
   private readonly deletedProjectIds = new Set<string>();
   private readonly qualifiedTable: string;
 
+  private readonly baseCache = new TtlCache<Project[]>(CATALOG_CACHE_TTL_MS);
+
   constructor(
     private readonly pool: Pool,
     tableName: string
@@ -452,6 +455,95 @@ export class PostgresProjectRepository implements ProjectRepository {
     return true;
   }
 
+  // Whole-table read, cached: the table only changes on Excel imports. Filters run on the
+  // cached rows for every request.
+  private loadBase(): Promise<Project[]> {
+    return this.baseCache.get("all", async () => {
+      const query = `
+        SELECT
+          id,
+          title,
+          lead,
+          region,
+          status,
+          budget,
+          spent,
+          start_date,
+          end_date,
+          priority,
+          financing_type,
+          tags,
+          excel_data
+        FROM ${this.qualifiedTable}
+        ORDER BY id
+      `;
+
+      const rows = (await this.pool.query<ProjectRow>(query)).rows;
+      const base: Project[] = rows.map((row) => {
+        const excelData = toRecord(row.excel_data);
+        const financingType = firstNonEmpty([row.financing_type, pickExcelValue(excelData, FINANCING_KEYS)]);
+        const priority = firstNonEmpty([row.priority, pickExcelValue(excelData, PRIORITY_KEYS)]);
+        const contest = pickExcelValue(excelData, CONTEST_KEYS);
+        const customer = pickExcelValue(excelData, CUSTOMER_KEYS);
+        const mrnti = pickExcelValue(excelData, MRNTI_KEYS);
+
+        const periodValue = pickExcelValue(excelData, PERIOD_KEYS);
+        const periodYears = parseYearsFromPeriod(periodValue);
+        const startYearFromDate = parseYearFromDate(row.start_date);
+        const endYearFromDate = parseYearFromDate(row.end_date);
+        const startYear = startYearFromDate ?? periodYears.startYear;
+        const endYear = endYearFromDate ?? periodYears.endYear;
+
+        const tags = [toStringValue(row.priority), toStringValue(row.financing_type)]
+          .concat(
+            toStringValue(row.tags)
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean)
+          )
+          .concat([priority, financingType])
+          .filter(Boolean);
+
+        const trl =
+          parseTrl(pickExcelValue(excelData, TRL_KEYS)) ??
+          parseTrl(tags.find((tag) => /trl/i.test(tag)) ?? "");
+
+        const status = firstNonEmpty([row.status, pickExcelValue(excelData, ["Статус", "статус", "Состояние"])]);
+        const region = firstNonEmpty([row.region, pickExcelValue(excelData, ["Регион заявителя", "Регион", "Город заявителя"])]);
+        const lead = firstNonEmpty([row.lead, pickExcelValue(excelData, ["Заявитель", "Научный руководитель"])]);
+        const title = firstNonEmpty([
+          row.title,
+          pickExcelValue(excelData, ["Наименование на русском языке", "Название проекта", "Наименование на казахском языке", "Наименование на английском языке"])
+        ]);
+
+        return {
+          id: toStringValue(row.id),
+          title,
+          lead,
+          region,
+          status,
+          budget: toNumber(row.budget),
+          spent: toNumber(row.spent),
+          startDate: row.start_date ? toStringValue(row.start_date) : null,
+          endDate: row.end_date ? toStringValue(row.end_date) : null,
+          tags: Array.from(new Set(tags)),
+          financingType: financingType || undefined,
+          priority: priority || undefined,
+          contest: contest || undefined,
+          customer: customer || undefined,
+          mrnti: mrnti || undefined,
+          trl,
+          startYear,
+          endYear,
+          excelData
+        };
+      });
+
+      assignMrntiSections(base);
+      return base;
+    });
+  }
+
   private async listAll(filters: {
     irn?: string;
     status?: string;
@@ -467,87 +559,7 @@ export class PostgresProjectRepository implements ProjectRepository {
     endYear?: number;
     q?: string;
   }): Promise<Project[]> {
-    const query = `
-      SELECT
-        id,
-        title,
-        lead,
-        region,
-        status,
-        budget,
-        spent,
-        start_date,
-        end_date,
-        priority,
-        financing_type,
-        tags,
-        excel_data
-      FROM ${this.qualifiedTable}
-      ORDER BY id
-    `;
-
-    const rows = (await this.pool.query<ProjectRow>(query)).rows;
-    const base: Project[] = rows.map((row) => {
-      const excelData = toRecord(row.excel_data);
-      const financingType = firstNonEmpty([row.financing_type, pickExcelValue(excelData, FINANCING_KEYS)]);
-      const priority = firstNonEmpty([row.priority, pickExcelValue(excelData, PRIORITY_KEYS)]);
-      const contest = pickExcelValue(excelData, CONTEST_KEYS);
-      const customer = pickExcelValue(excelData, CUSTOMER_KEYS);
-      const mrnti = pickExcelValue(excelData, MRNTI_KEYS);
-
-      const periodValue = pickExcelValue(excelData, PERIOD_KEYS);
-      const periodYears = parseYearsFromPeriod(periodValue);
-      const startYearFromDate = parseYearFromDate(row.start_date);
-      const endYearFromDate = parseYearFromDate(row.end_date);
-      const startYear = startYearFromDate ?? periodYears.startYear;
-      const endYear = endYearFromDate ?? periodYears.endYear;
-
-      const tags = [toStringValue(row.priority), toStringValue(row.financing_type)]
-        .concat(
-          toStringValue(row.tags)
-            .split(",")
-            .map((item) => item.trim())
-            .filter(Boolean)
-        )
-        .concat([priority, financingType])
-        .filter(Boolean);
-
-      const trl =
-        parseTrl(pickExcelValue(excelData, TRL_KEYS)) ??
-        parseTrl(tags.find((tag) => /trl/i.test(tag)) ?? "");
-
-      const status = firstNonEmpty([row.status, pickExcelValue(excelData, ["Статус", "статус", "Состояние"])]);
-      const region = firstNonEmpty([row.region, pickExcelValue(excelData, ["Регион заявителя", "Регион", "Город заявителя"])]);
-      const lead = firstNonEmpty([row.lead, pickExcelValue(excelData, ["Заявитель", "Научный руководитель"])]);
-      const title = firstNonEmpty([
-        row.title,
-        pickExcelValue(excelData, ["Наименование на русском языке", "Название проекта", "Наименование на казахском языке", "Наименование на английском языке"])
-      ]);
-
-      return {
-        id: toStringValue(row.id),
-        title,
-        lead,
-        region,
-        status,
-        budget: toNumber(row.budget),
-        spent: toNumber(row.spent),
-        startDate: row.start_date ? toStringValue(row.start_date) : null,
-        endDate: row.end_date ? toStringValue(row.end_date) : null,
-        tags: Array.from(new Set(tags)),
-        financingType: financingType || undefined,
-        priority: priority || undefined,
-        contest: contest || undefined,
-        customer: customer || undefined,
-        mrnti: mrnti || undefined,
-        trl,
-        startYear,
-        endYear,
-        excelData
-      };
-    });
-
-    assignMrntiSections(base);
+    const base = await this.loadBase();
 
     return withOverlay(base, this.localProjects, this.deletedProjectIds).filter((project) => {
       const irnFilter = isNoFilterValue(filters.irn) ? undefined : filters.irn;
