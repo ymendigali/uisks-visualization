@@ -1,7 +1,7 @@
 import { User } from "../../domain/users/User";
 
-// Access levels from the ВНТИ access spec (§2, §7):
-//   PREVIEW      — not signed in: ≤5 records in Главная/Проекты/Сотрудники, other sections closed
+// Access levels (based on the ВНТИ access spec §2, §7; viewing was later opened to everyone):
+//   PREVIEW      — not signed in: every section and record can be viewed, nothing can be downloaded
 //   INDIVIDUAL   — identified person: view everything permitted, charts as images, no data export
 //   LEGAL_ENTITY — verified organization representative: + PDF export, bulk export if granted
 //   STAFF        — admin/staff accounts of the operator
@@ -15,7 +15,7 @@ export type Permission =
   | "bulk_export"; // mass export (by permission only)
 
 const MATRIX: Record<AccessLevel, Permission[]> = {
-  PREVIEW: [],
+  PREVIEW: ["view_full", "view_charts"],
   INDIVIDUAL: ["view_full", "view_charts", "download_image"],
   LEGAL_ENTITY: ["view_full", "view_charts", "download_image", "export_pdf"],
   STAFF: ["view_full", "view_charts", "download_image", "export_pdf", "bulk_export"]
@@ -24,9 +24,6 @@ const MATRIX: Record<AccessLevel, Permission[]> = {
 // Formats a legal entity may export tables in (spec §5.2). Raw/tabular formats are never allowed.
 export const ALLOWED_EXPORT_FORMATS = ["pdf"] as const;
 
-// Records in the preview sections for anonymous visitors (enforced on the backend, spec §4).
-export const PREVIEW_RECORD_LIMIT = 5;
-
 // Page size for regular (non-export) list requests; larger reads must go through export.
 export const MAX_VIEW_PAGE_SIZE = 100;
 
@@ -34,6 +31,7 @@ export const MAX_VIEW_PAGE_SIZE = 100;
 export const BULK_EXPORT_THRESHOLD = 5000;
 
 export const PREVIEW_MESSAGE = "Для просмотра полной информации необходимо зарегистрироваться или войти в систему";
+export const SIGN_IN_FOR_DOWNLOAD_MESSAGE = "Скачивание и выгрузка данных доступны после входа в систему";
 
 export interface AccessContext {
   level: AccessLevel;

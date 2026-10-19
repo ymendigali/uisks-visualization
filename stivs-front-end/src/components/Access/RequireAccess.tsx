@@ -8,13 +8,14 @@ interface RequireAccessProps {
   children: ReactNode;
 }
 
-// Sections closed in preview mode (spec §4): anonymous visitors see the title and a sign-in prompt.
+// Sections that need the view_full right show a sign-in prompt to visitors without it
+// (currently viewing is open to everyone, so this only matters if the matrix changes).
 const RequireAccess = ({ title, children }: RequireAccessProps) => {
-  const { level, isLoading } = useAccess();
+  const { can, isLoading } = useAccess();
   if (isLoading) {
     return <PageLoader />;
   }
-  if (level === 'PREVIEW') {
+  if (!can('view_full')) {
     return <LockedSection title={title} />;
   }
   return <>{children}</>;

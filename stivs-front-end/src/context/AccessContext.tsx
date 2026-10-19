@@ -14,6 +14,10 @@ interface AccessContextValue {
   refresh: () => Promise<void>;
 }
 
+// Mirrors the backend matrix for visitors who are not signed in: everything can be viewed,
+// nothing can be downloaded or exported.
+const ANONYMOUS_PERMISSIONS: Permission[] = ['view_full', 'view_charts'];
+
 const AccessContext = createContext<AccessContextValue | null>(null);
 
 // Who is using the site and what they may do. The backend enforces every rule; this context
@@ -66,7 +70,7 @@ export const AccessProvider = ({ children }: { children: ReactNode }) => {
       account,
       level: account?.accessLevel ?? 'PREVIEW',
       isLoading,
-      can: (permission) => Boolean(account?.permissions.includes(permission)),
+      can: (permission) => (account ? account.permissions : ANONYMOUS_PERMISSIONS).includes(permission),
       signIn,
       signOut,
       refresh,

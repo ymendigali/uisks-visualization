@@ -1056,7 +1056,7 @@ const ProjectsPage: React.FC = () => {
 
 				<main className="projects-main">
 					<section className="projects-table-section">
-						{level === 'PREVIEW' && <PreviewNotice total={pageMeta.total} />}
+						{!can('view_full') && <PreviewNotice total={pageMeta.total} />}
 						<DualScroll className="projects-table-wrapper">
 							<table className="projects-table">
 								<thead>

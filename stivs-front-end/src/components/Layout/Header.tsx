@@ -9,7 +9,7 @@ const Header: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const { account, level, signOut } = useAccess();
+  const { account, can, signOut } = useAccess();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -148,7 +148,7 @@ const Header: React.FC = () => {
                 className={`nav-link ${isActive ? 'active' : ''}`}
               >
               {item.label}
-              {level === 'PREVIEW' && lockedPaths.has(item.path) && <Lock size={12} className="nav-lock" aria-label="Нужен вход" />}
+              {!can('view_full') && lockedPaths.has(item.path) && <Lock size={12} className="nav-lock" aria-label="Нужен вход" />}
             </Link>
             );
           })}

@@ -1009,7 +1009,7 @@ const EmployeesPage: React.FC = () => {
         </aside>
 <main className="employees-main">
           <section className="employees-table-section">
-            {level === 'PREVIEW' && <PreviewNotice total={pageMeta.total} />}
+            {!can('view_full') && <PreviewNotice total={pageMeta.total} />}
             <div className="employees-sort-bar">
               <label htmlFor="employees-sort">{t('employees_sort_label')}</label>
               <select

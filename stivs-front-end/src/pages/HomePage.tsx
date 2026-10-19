@@ -19,7 +19,7 @@ import { translatePriority } from '../utils/dataTranslations';
 const HomePage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { selectedRegionId, selectedRegion, setSelectedRegionId } = useRegionContext();
-  const { level } = useAccess();
+  const { can } = useAccess();
   const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
   const [dashboardFilters, setDashboardFilters] = useState<DashboardFilterOptions>({
     priority: [],
@@ -433,7 +433,7 @@ const HomePage: React.FC = () => {
       </section>
 
       {/* Preview (spec §4): only the top three blocks — filters, map and the summary. */}
-      {level === 'PREVIEW' ? (
+      {!can('view_full') ? (
         <div className="home-preview-notice">
           <PreviewNotice lead="Подробная статистика по проектам, публикациям, сотрудникам и финансам доступна после входа." />
         </div>

@@ -11,8 +11,8 @@ import {
   MAX_VIEW_PAGE_SIZE,
   Permission,
   PREVIEW_MESSAGE,
-  PREVIEW_RECORD_LIMIT,
-  resolveAccess
+  resolveAccess,
+  SIGN_IN_FOR_DOWNLOAD_MESSAGE
 } from "./accessControl";
 import { RateLimiter } from "./rateLimiter";
 
@@ -54,8 +54,8 @@ export const requirePermission =
   (permission: Permission) =>
   (req: AccessRequest, _res: Response, next: NextFunction): void => {
     const access = accessOf(req);
-    if (access.level === "PREVIEW") {
-      throw new AppError(PREVIEW_MESSAGE, 401);
+    if (!can(access, permission) && access.level === "PREVIEW") {
+      throw new AppError(permission === "view_full" || permission === "view_charts" ? PREVIEW_MESSAGE : SIGN_IN_FOR_DOWNLOAD_MESSAGE, 401);
     }
     if (!can(access, permission)) {
       throw new AppError("Недостаточно прав для этого действия", 403);
@@ -63,8 +63,7 @@ export const requirePermission =
     next();
   };
 
-// List endpoints of the preview sections (Проекты, Сотрудники):
-//   - PREVIEW: first page of at most 5 records, pagination switched off in the response meta
+// List endpoints (Проекты, Сотрудники):
 //   - export=<format>: PDF export rights (+ bulk grant above the threshold), rate-limited, journaled
 //   - otherwise: page size capped, so whole tables can't be pulled through the regular API
 export const listAccessMiddleware =
@@ -95,7 +94,7 @@ export const listAccessMiddleware =
           });
 
         if (access.level === "PREVIEW") {
-          throw new AppError(PREVIEW_MESSAGE, 401);
+          throw new AppError(SIGN_IN_FOR_DOWNLOAD_MESSAGE, 401);
         }
         if (!can(access, "export_pdf") || !(ALLOWED_EXPORT_FORMATS as readonly string[]).includes(exportFormat)) {
           await audit("denied", null);
@@ -121,22 +120,6 @@ export const listAccessMiddleware =
             : null;
           void audit(isBulk ? "bulk_export" : "export", records).catch(() => undefined);
           return originalJson(body);
-        };
-        next();
-        return;
-      }
-
-      if (access.level === "PREVIEW") {
-        query.page = "1";
-        query.limit = String(Math.min(Number.isFinite(requestedLimit) ? requestedLimit : PREVIEW_RECORD_LIMIT, PREVIEW_RECORD_LIMIT));
-        const originalJson = res.json.bind(res);
-        res.json = (body: unknown) => {
-          const payload = body as { items?: unknown[]; meta?: Record<string, unknown> };
-          if (payload && Array.isArray(payload.items)) {
-            payload.items = payload.items.slice(0, PREVIEW_RECORD_LIMIT);
-            payload.meta = { ...payload.meta, page: 1, totalPages: 1, hasNextPage: false, hasPrevPage: false, preview: true };
-          }
-          return originalJson(payload);
         };
         next();
         return;
