@@ -144,6 +144,65 @@
   min-height: 96px;
   text-decoration: none;
   color: inherit;
+  /* Rendered as a button: it switches the heat map indicator. */
+  border: 1.5px solid transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.map-info-item:hover {
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.map-info-item:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.map-info-item.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(191, 219, 254, 0.85);
+}
+
+.map-heat-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 1.25rem;
+}
+
+.map-heat-legend-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.map-heat-legend-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.map-heat-legend-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: rgba(226, 232, 240, 0.75);
+  overflow-wrap: anywhere;
+}
+
+.map-heat-legend-swatch {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.map-heat-legend-empty {
+  font-size: 0.8rem;
+  color: rgba(226, 232, 240, 0.7);
 }
 
 .map-info-item-label {

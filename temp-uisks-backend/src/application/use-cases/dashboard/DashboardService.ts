@@ -448,8 +448,22 @@ export class DashboardService {
       items: regionEmployees.filter((employee) => matchesTextFilter(employee.department, organization))
     };
 
-    for (const [regionName, bucket] of byRegionMap) {
-      bucket.employees = employees.items.filter((employee) => matchesRegion(employee.region, regionName)).length;
+    // Employees are counted per region on their own: regions with staff but no matching projects
+    // still get a bucket, so the home heat map shows them.
+    const projectRegionNames = Array.from(byRegionMap.keys());
+    for (const employee of employees.items) {
+      const regionKey =
+        projectRegionNames.find((regionName) => matchesRegion(employee.region, regionName)) ?? (employee.region || "—");
+      const regionBucket = byRegionMap.get(regionKey) ?? {
+        projects: 0,
+        employees: 0,
+        publications: 0,
+        budgetRaw: 0,
+        grants: 0,
+        programs: 0
+      };
+      regionBucket.employees += 1;
+      byRegionMap.set(regionKey, regionBucket);
     }
 
     let doctors = 0;
@@ -533,7 +547,7 @@ export class DashboardService {
         // independent of the selected-period budget estimate used for `lastYear`.
         avgExpense: projects.length ? Number((totalBudgetRaw / projects.length / 1000).toFixed(0)) : 0,
         budgetUsage: totalBudget > 0 ? Number(((lastYear / totalBudget) * 100).toFixed(1)) : 0,
-        regionalPrograms: byRegion.length
+        regionalPrograms: byRegion.filter((item) => item.projects > 0).length
       },
       byRegion
     };

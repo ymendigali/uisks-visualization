@@ -9,12 +9,33 @@ import { calculateNationalMetrics, formatNumber } from '../utils/metrics';
 import './HomePage.css';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../api/client';
-import { dashboardApi } from '../api/services';
+import { dashboardApi, mapRegionToId } from '../api/services';
 import type { DashboardFilterOptions, DashboardRegionSummary, DashboardSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
 import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
 import { translatePriority } from '../utils/dataTranslations';
+
+// Indicators the home heat map can be colored by (spec: four switchable indicators).
+type HeatMetric = 'projects' | 'publications' | 'employees' | 'finances';
+
+const HEAT_METRICS: HeatMetric[] = ['projects', 'publications', 'employees', 'finances'];
+
+// Sequential ramp, light → dark for low → high values.
+const HEAT_MAP_RAMP = ['#dbeafe', '#93c5fd', '#60a5fa', '#2563eb', '#1e3a8a'];
+
+const regionMetricValue = (item: DashboardRegionSummary, metric: HeatMetric): number => {
+  switch (metric) {
+    case 'projects':
+      return item.projects;
+    case 'publications':
+      return item.publications;
+    case 'employees':
+      return item.employees;
+    case 'finances':
+      return item.budget;
+  }
+};
 
 const HomePage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -33,6 +54,7 @@ const HomePage: React.FC = () => {
   const [selectedPriority, setSelectedPriority] = useState<string>('');
   const [selectedOrganization, setSelectedOrganization] = useState<string>('');
   const [regionBreakdown, setRegionBreakdown] = useState<DashboardRegionSummary[]>([]);
+  const [heatMetric, setHeatMetric] = useState<HeatMetric>('projects');
 
   useEffect(() => {
     const loadDashboardFilters = async () => {
@@ -120,37 +142,53 @@ const HomePage: React.FC = () => {
     void loadRegionBreakdown();
   }, [selectedOrganization, selectedPriority, selectedPeriod]);
 
-  const normalizeRegionName = (value: string): string =>
-    value
-      .toLowerCase()
-      .replace(/ё/g, 'е')
-      .replace(/ы/g, 'и')
-      .replace(/[.,]/g, ' ')
-      .replace(/(^|\s)(город|гор|г|область|обл)(\s|$)/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-  const regionTooltipMap = useMemo(() => {
-    const map = new Map<string, { grants: number; programs: number }>();
-
-    regionsData.forEach((region) => {
-      const normalizedTarget = normalizeRegionName(region.name);
-      const match = regionBreakdown.find((item) => {
-        const normalizedSource = normalizeRegionName(item.region);
-        return (
-          normalizedSource === normalizedTarget ||
-          normalizedSource.includes(normalizedTarget) ||
-          normalizedTarget.includes(normalizedSource)
-        );
-      });
-
-      if (match) {
-        map.set(region.id, { grants: match.grants, programs: match.programs });
+  // Value of the selected indicator per map region (all regions, other filters applied).
+  // Several backend spellings can map to one region, so values are summed.
+  const regionValues = useMemo(() => {
+    const values = new Map<string, number>();
+    for (const item of regionBreakdown) {
+      const regionId = mapRegionToId(item.region);
+      if (regionId !== 'national') {
+        values.set(regionId, (values.get(regionId) ?? 0) + regionMetricValue(item, heatMetric));
       }
-    });
+    }
+    return values;
+  }, [heatMetric, regionBreakdown]);
 
-    return map;
-  }, [regionBreakdown]);
+  // Quantile classes: values are very skewed (Almaty and Astana ≫ the rest), a linear scale
+  // would paint almost every region the same.
+  const heatClasses = useMemo(() => {
+    const values = [...regionValues.values()].filter((value) => value > 0).sort((a, b) => a - b);
+    if (values.length === 0) {
+      return null;
+    }
+    const breaks = [1, 2, 3, 4].map((k) => values[Math.floor((k * values.length) / HEAT_MAP_RAMP.length)]);
+    const classOf = (value: number) => breaks.filter((limit) => value >= limit).length;
+    // Legend steps: only the classes some region falls into, with their actual min–max
+    // (with few regions several classes are empty or collapse into one value).
+    const steps = HEAT_MAP_RAMP.map((color, index) => {
+      const inClass = values.filter((value) => classOf(value) === index);
+      return inClass.length ? { color, from: inClass[0], to: inClass[inClass.length - 1] } : null;
+    }).filter((step): step is { color: string; from: number; to: number } => step !== null);
+    return { classOf, steps };
+  }, [regionValues]);
+
+  // Finances are in billions: small regional sums (0.04) need two decimals to not show as 0.
+  const formatHeatNumber = (value: number): string =>
+    heatMetric === 'finances'
+      ? formatNumber(value, { maximumFractionDigits: value < 1 ? 2 : 1 })
+      : formatNumber(value);
+
+  const formatHeatValue = (value: number): string =>
+    heatMetric === 'finances' ? `${formatHeatNumber(value)} ${t('unit_mlrd_tg')}` : formatHeatNumber(value);
+
+  const getRegionFill = (regionId: string): string | undefined => {
+    const value = regionValues.get(regionId);
+    if (!value || !heatClasses) {
+      return undefined;
+    }
+    return HEAT_MAP_RAMP[heatClasses.classOf(value)];
+  };
 
   const getRegionTooltip = (regionId: string): string | undefined => {
     const region = regionsData.find((item) => item.id === regionId);
@@ -158,16 +196,8 @@ const HomePage: React.FC = () => {
       return undefined;
     }
 
-    const stats = regionTooltipMap.get(regionId);
-    if (!stats) {
-      return region.name;
-    }
-
-    return t('map_region_tooltip', {
-      name: region.name,
-      grants: formatNumber(stats.grants),
-      programs: formatNumber(stats.programs),
-    });
+    const value = regionValues.get(regionId) ?? 0;
+    return `${region.name}: ${value > 0 ? formatHeatValue(value) : t('home_heatmap_no_data')}`;
   };
 
   const nationalMetrics = useMemo(() => calculateNationalMetrics(), []);
@@ -295,28 +325,25 @@ const HomePage: React.FC = () => {
     setSelectedOrganization(event.target.value);
   };
 
-  const mapHighlightItems = [
-    {
-      label: t('projects_page_title'),
-      value: formatNumber(metrics.projects.total),
-      path: '/projects',
-    },
-    {
-      label: t('publications_page_title'),
-      value: formatNumber(metrics.publications.total),
-      path: '/publications',
-    },
-    {
-      label: t('employees_page_title'),
-      value: formatNumber(metrics.people.total),
-      path: '/employees',
-    },
-    {
-      label: t('finances_page_title'),
-      value: `${formatNumber(metrics.finances.total, { maximumFractionDigits: 1 })} ${t('unit_mlrd_tg')}`,
-      path: '/finances',
-    },
-  ];
+  const heatMetricLabels: Record<HeatMetric, string> = {
+    projects: t('projects_page_title'),
+    publications: t('card_publications_title'),
+    employees: t('employees_page_title'),
+    finances: t('finances_page_title'),
+  };
+
+  const heatMetricTotals: Record<HeatMetric, string> = {
+    projects: formatNumber(metrics.projects.total),
+    publications: formatNumber(metrics.publications.total),
+    employees: formatNumber(metrics.people.total),
+    finances: `${formatNumber(metrics.finances.total, { maximumFractionDigits: 1 })} ${t('unit_mlrd_tg')}`,
+  };
+
+  const mapHighlightItems = HEAT_METRICS.map((metric) => ({
+    metric,
+    label: heatMetricLabels[metric],
+    value: heatMetricTotals[metric],
+  }));
   const mapHighlights = dashboardSummary
     ? mapHighlightItems
     : mapHighlightItems.map((item) => ({ ...item, value: pendingValue }));
@@ -404,6 +431,7 @@ const HomePage: React.FC = () => {
             <KazakhstanMap
               selectedRegionId={selectedRegionId}
               onRegionSelect={handleRegionSelect}
+              getRegionFill={getRegionFill}
               getRegionTooltip={getRegionTooltip}
               showLabels={false}
               showCityLabels={false}
@@ -419,13 +447,43 @@ const HomePage: React.FC = () => {
               </p>
               {dashboardError && <p className="map-info-subtitle">{dashboardError}</p>}
 
-              <div className="map-info-grid">
+              {/* The indicators switch the heat map in place instead of leading to other sections. */}
+              <div className="map-info-grid" role="group" aria-label={t('home_heatmap_switch_label')}>
                 {mapHighlights.map((item) => (
-                  <Link key={item.label} to={item.path} className="map-info-item">
+                  <button
+                    key={item.metric}
+                    type="button"
+                    className={`map-info-item${heatMetric === item.metric ? ' is-active' : ''}`}
+                    aria-pressed={heatMetric === item.metric}
+                    onClick={() => setHeatMetric(item.metric)}
+                  >
                     <span className="map-info-item-label">{item.label}</span>
                     <span className="map-info-item-value">{item.value}</span>
-                  </Link>
+                  </button>
                 ))}
+              </div>
+
+              <div className="map-heat-legend">
+                <span className="map-heat-legend-title">
+                  {t('home_heatmap_legend', { metric: heatMetricLabels[heatMetric] })}
+                  {heatMetric === 'finances' ? `, ${t('unit_mlrd_tg')}` : ''}
+                </span>
+                {heatClasses ? (
+                  <div className="map-heat-legend-scale">
+                    {heatClasses.steps.map((step) => (
+                      <div key={step.color} className="map-heat-legend-step">
+                        <span className="map-heat-legend-swatch" style={{ background: step.color }} />
+                        <span>
+                          {step.from === step.to
+                            ? formatHeatNumber(step.from)
+                            : `${formatHeatNumber(step.from)}–${formatHeatNumber(step.to)}`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="map-heat-legend-empty">{t('home_heatmap_no_data')}</span>
+                )}
               </div>
             </aside>
           </div>
