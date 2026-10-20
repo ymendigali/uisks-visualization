@@ -157,7 +157,12 @@ export interface FinanceFilterOptions {
   maxYear?: number;
 }
 
+// Faceted: each list holds the values that still have projects under all OTHER selected
+// filters (its own selection excluded), with project counts.
 export interface FinanceFilterMeta {
+  // Projects matching every selected filter.
+  total?: number;
+  region?: FilterOptionCountString[];
   irn: FilterOptionCountString[];
   financingType: FilterOptionCountString[];
   cofinancing: FilterOptionCountString[];

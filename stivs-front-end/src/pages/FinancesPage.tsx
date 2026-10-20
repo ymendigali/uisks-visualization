@@ -148,6 +148,40 @@ const EXPENSE_ACTIVE_COLORS = ['#2563eb', '#0ea5e9', '#14b8a6', '#f97316', '#f59
 
 const FINANCING_TYPE_COLORS = ['#1d4ed8', '#7c3aed', '#0ea5e9'];
 
+// Filters whose dropdowns are cross-linked: each one only offers values that still have data
+// under the other selections, and a selection that loses all data is reset to 'all'.
+const FACETED_FILTERS = ['financingType', 'priority', 'competition', 'applicant', 'customer', 'status'] as const;
+type FacetedFilterKey = (typeof FACETED_FILTERS)[number];
+
+const FACETED_FILTER_LABEL_KEYS: Record<FacetedFilterKey, string> = {
+  financingType: 'finances_filter_financing_type',
+  priority: 'finances_filter_priority',
+  competition: 'finances_filter_competition',
+  applicant: 'finances_filter_applicant',
+  customer: 'finances_filter_customer',
+  status: 'finances_filter_status',
+};
+
+// Matches the backend: the financing type by substring (the option "Коммерциализация" stands for
+// the stored "Коммерциализация РННТД"), every other filter exactly.
+const facetCount = (
+  facet: Array<{ value: string; count: number }> | undefined,
+  value: string,
+  key: FacetedFilterKey,
+): number => {
+  const target = value.trim().toLowerCase();
+  if (!facet || !target) {
+    return 0;
+  }
+  return facet.reduce((sum, item) => {
+    const source = item.value.trim().toLowerCase();
+    const matches = key === 'financingType'
+      ? Boolean(source) && (source.includes(target) || target.includes(source))
+      : source === target;
+    return matches ? sum + item.count : sum;
+  }, 0);
+};
+
 const clampValue = (value: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, value));
 };
@@ -207,6 +241,9 @@ const FinancesPage: React.FC = () => {
 
   const [apiFilterOptions, setApiFilterOptions] = useState<FinanceFilterOptions | null>(null);
   const [apiFilterMeta, setApiFilterMeta] = useState<FinanceFilterMeta | null>(null);
+  // The query the current meta was computed for: auto-resets only act on an up-to-date answer.
+  const [apiFilterMetaQuery, setApiFilterMetaQuery] = useState<object | null>(null);
+  const [resetFilterKeys, setResetFilterKeys] = useState<FacetedFilterKey[]>([]);
   
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
 
@@ -283,13 +320,31 @@ const FinancesPage: React.FC = () => {
     [apiFilterOptions, defaultFinancesOptions, toOptions, toMergedOptions],
   );
 
-  // Create aliases for backward compatibility with JSX
-  const FINANCING_TYPE_OPTIONS = financesOptions.financingType;
-  const PRIORITY_OPTIONS = financesOptions.priority;
-  const COMPETITION_OPTIONS = financesOptions.competition;
-  const APPLICANT_OPTIONS = financesOptions.applicant;
-  const CUSTOMER_OPTIONS = financesOptions.customer;
-  const STATUS_OPTIONS = financesOptions.status;
+  // Dropdown options narrowed to values that have data under the other selected filters.
+  // The current selection stays listed until the auto-reset below replaces it.
+  const facetedOptions = useMemo(() => {
+    const narrow = (key: FacetedFilterKey) => {
+      const options = financesOptions[key];
+      const facet = apiFilterMeta?.[key];
+      if (!facet) {
+        return options;
+      }
+      return options.filter(
+        (option) => option.value === 'all' || option.value === filters[key] || facetCount(facet, option.value, key) > 0,
+      );
+    };
+    return Object.fromEntries(FACETED_FILTERS.map((key) => [key, narrow(key)])) as Record<
+      FacetedFilterKey,
+      Array<{ value: string; label: string }>
+    >;
+  }, [apiFilterMeta, filters, financesOptions]);
+
+  const FINANCING_TYPE_OPTIONS = facetedOptions.financingType;
+  const PRIORITY_OPTIONS = facetedOptions.priority;
+  const COMPETITION_OPTIONS = facetedOptions.competition;
+  const APPLICANT_OPTIONS = facetedOptions.applicant;
+  const CUSTOMER_OPTIONS = facetedOptions.customer;
+  const STATUS_OPTIONS = facetedOptions.status;
   const COFINANCING_OPTIONS = financesOptions.cofinancing;
   const EXPENSE_OPTIONS = financesOptions.expense;
 
@@ -374,10 +429,12 @@ const FinancesPage: React.FC = () => {
         const payload = await financesApi.filtersMeta(financeQuery, controller.signal);
         if (!controller.signal.aborted) {
           setApiFilterMeta(payload);
+          setApiFilterMetaQuery(financeQuery);
         }
       } catch {
         if (!controller.signal.aborted) {
           setApiFilterMeta(null);
+          setApiFilterMetaQuery(null);
         }
       }
     };
@@ -388,6 +445,38 @@ const FinancesPage: React.FC = () => {
       controller.abort();
     };
   }, [financeQuery]);
+
+  const isFilterMetaCurrent = apiFilterMeta !== null && apiFilterMetaQuery === financeQuery;
+
+  // A selection left without data by a change elsewhere (period, region, another filter) is reset
+  // to 'all'. One filter per round: after a refetch the others may become valid again, so only
+  // as few selections as needed are dropped.
+  useEffect(() => {
+    if (!isFilterMetaCurrent || !apiFilterMeta) {
+      return;
+    }
+    const stale = FACETED_FILTERS.find(
+      (key) => filters[key] !== 'all' && facetCount(apiFilterMeta[key], filters[key], key) === 0,
+    );
+    if (!stale) {
+      return;
+    }
+    setFilters((prev) => ({ ...prev, [stale]: 'all' }));
+    setResetFilterKeys((prev) => (prev.includes(stale) ? prev : [...prev, stale]));
+  }, [apiFilterMeta, filters, isFilterMetaCurrent]);
+
+  const hasNoData = isFilterMetaCurrent && apiFilterMeta?.total === 0;
+
+  // Regions with data under the other filters (the selected one is always kept).
+  const availableRegions = useMemo(() => {
+    if (!apiFilterMeta?.region) {
+      return regions;
+    }
+    const ids = new Set(
+      apiFilterMeta.region.filter((item) => item.count > 0).map((item) => mapRegionToId(item.value)),
+    );
+    return regions.filter((region) => region.id === selectedRegionId || ids.has(region.id));
+  }, [apiFilterMeta, regions, selectedRegionId]);
 
   const { apiSummary, isSummaryLoading, summaryError } = useFinanceSummary(financeQuery);
 
@@ -748,11 +837,16 @@ const FinancesPage: React.FC = () => {
   );
 
   const financingTypeBreakdown = useMemo(() => {
-    const countByType = new Map((apiFilterMeta?.financingType ?? []).map((item) => [item.value, item.count]));
-    const totalCount = Array.from(countByType.values()).reduce((acc, count) => acc + count, 0);
+    // The facet lists every type available under the other filters; the summary total covers only
+    // the selected type, so the other types count as zero then.
+    const countOf = (value: string) =>
+      filters.financingType === 'all' || value === filters.financingType
+        ? facetCount(apiFilterMeta?.financingType, value, 'financingType')
+        : 0;
+    const totalCount = realFinancingTypeOptions.reduce((acc, option) => acc + countOf(option.value), 0);
 
     return realFinancingTypeOptions.map((option, index) => {
-      const count = countByType.get(option.value) ?? 0;
+      const count = countOf(option.value);
       const share = totalCount > 0 ? count / totalCount : 0;
       const value = Number((adjustedMetrics.finances.total * share).toFixed(1));
       return {
@@ -763,7 +857,7 @@ const FinancesPage: React.FC = () => {
         color: FINANCING_TYPE_COLORS[index % FINANCING_TYPE_COLORS.length],
       };
     });
-  }, [adjustedMetrics.finances.total, apiFilterMeta, realFinancingTypeOptions]);
+  }, [adjustedMetrics.finances.total, apiFilterMeta, filters.financingType, realFinancingTypeOptions]);
 
   const selectedFinancingTypeFilters = chartFilters.financingTypes;
   const activeFinancingTypeFilters = selectedFinancingTypeFilters.length
@@ -1029,6 +1123,7 @@ const FinancesPage: React.FC = () => {
       endYear: clampValue(DEFAULT_FILTERS.endYear, periodRange.min, periodRange.max),
     });
     setSelectedRegionId('national');
+    setResetFilterKeys([]);
   }, [periodRange.max, periodRange.min, setSelectedRegionId]);
 
   const handleMapSelect = useCallback(
@@ -1061,7 +1156,7 @@ const FinancesPage: React.FC = () => {
             className="finances-region-select"
           >
             <option value="national">{t('finances_region_all_label')}</option>
-            {regions.map((region) => (
+            {availableRegions.map((region) => (
               <option key={region.id} value={region.id}>
                 {region.name}
               </option>
@@ -1179,9 +1274,37 @@ const FinancesPage: React.FC = () => {
         </div>
       </section>
 
+      {resetFilterKeys.length > 0 && (
+        <div className="finances-filter-notice" role="status">
+          <span>
+            {t('finances_filters_reset_notice', {
+              filters: resetFilterKeys.map((key) => t(FACETED_FILTER_LABEL_KEYS[key])).join(', '),
+            })}
+          </span>
+          <button
+            type="button"
+            aria-label={t('finances_notice_close')}
+            onClick={() => setResetFilterKeys([])}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {isSummaryLoading && <PageLoader />}
 
-      {!isSummaryLoading && (
+      {!isSummaryLoading && hasNoData && (
+        <div className="finances-no-data" role="status">
+          <strong>{t('finances_no_data')}</strong>
+          <span>{t('finances_no_data_hint')}</span>
+          <button type="button" className="finances-reset-button" onClick={handleResetFilters}>
+            <RotateCcw size={16} />
+            {t('projects_button_reset_filters')}
+          </button>
+        </div>
+      )}
+
+      {!isSummaryLoading && !hasNoData && (
       <>
       <section className="finances-visuals" aria-label={t('finances_visuals_aria_label')}>
         <div className="finances-top-row">

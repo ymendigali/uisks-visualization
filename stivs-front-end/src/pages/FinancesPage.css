@@ -1050,3 +1050,49 @@
   height: 10px;
   border-radius: 2px;
 }
+
+/* Cross-linked filters: notice about auto-reset selections and the empty result */
+.finances-filter-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.9rem;
+}
+
+.finances-filter-notice button {
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.finances-no-data {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 3rem 1.5rem;
+  background: white;
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-l);
+  text-align: center;
+  color: #64748b;
+}
+
+.finances-no-data strong {
+  font-size: 1.15rem;
+  color: #1e293b;
+}
+
+.finances-no-data .finances-reset-button {
+  margin-top: 0.5rem;
+}

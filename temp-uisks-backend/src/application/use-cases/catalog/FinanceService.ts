@@ -38,7 +38,38 @@ type FinanceFilterOptions = {
   status: string[];
 };
 
+// Filters that take part in the cross-linked (faceted) filtering on the Finances page.
+type FacetKey =
+  | "region"
+  | "irn"
+  | "financingType"
+  | "cofinancing"
+  | "priority"
+  | "competition"
+  | "applicant"
+  | "customer"
+  | "status"
+  | "period";
+
+const FACET_KEYS: FacetKey[] = [
+  "region",
+  "irn",
+  "financingType",
+  "cofinancing",
+  "priority",
+  "competition",
+  "applicant",
+  "customer",
+  "status",
+  "period"
+];
+
+// Each facet lists the values (with project counts) that still have data under every OTHER
+// selected filter, its own selection excluded. That keeps the result independent of the order
+// in which filters were chosen, and lets the user switch a value without resetting the rest.
 type FinanceFilterMeta = {
+  // Projects matching all selected filters.
+  total: number;
   region: FilterCount[];
   yearRange: Array<{ value: number; count: number }>;
   // Projects running in each year, counted with every filter except the period itself.
@@ -99,6 +130,8 @@ const splitQueryValues = (value?: string): string[] => {
     .filter(Boolean);
 };
 
+// Substring match, kept only for the financing type: the UI offers the short "Коммерциализация"
+// for the stored "Коммерциализация РННТД".
 const matchesText = (source: string, filter?: string): boolean => {
   const sourceNormalized = normalize(source);
   const values = splitQueryValues(filter);
@@ -107,10 +140,35 @@ const matchesText = (source: string, filter?: string): boolean => {
     return true;
   }
 
+  if (!sourceNormalized) {
+    return false;
+  }
+
   return values.some((value) => {
     const right = normalize(value);
     return sourceNormalized.includes(right) || right.includes(sourceNormalized);
   });
+};
+
+// Exact (case-insensitive) match against one of the selected values. Filters are cross-linked
+// (faceted), so a value offered in one dropdown must select exactly the projects it was counted
+// from; a substring match would let "Конкурс … 2024-2026" also catch longer contest names.
+const matchesExact = (source: string, filter?: string): boolean => {
+  if (isNoFilterValue(filter)) {
+    return true;
+  }
+
+  const sourceNormalized = normalize(source);
+  if (!sourceNormalized) {
+    return false;
+  }
+
+  // Values may themselves contain commas, so the whole string is tried before splitting.
+  if (sourceNormalized === normalize(toStringValue(filter))) {
+    return true;
+  }
+
+  return splitQueryValues(filter).some((value) => normalize(value) === sourceNormalized);
 };
 
 const matchesRegion = (itemRegion: string, filterRegion?: string): boolean => {
@@ -459,54 +517,37 @@ export class FinanceService {
 
   async getFilterMeta(query: FinanceSummaryFilters = {}): Promise<FinanceFilterMeta> {
     const allProjects = await this.listAllProjects();
-    const projects = allProjects.filter((project) => this.matchesProject(project, query));
-    const withoutPeriod = { ...query, year: undefined, yearFrom: undefined, yearTo: undefined, startYear: undefined, endYear: undefined };
-    const yearCounts: number[] = [];
-    for (const project of allProjects.filter((item) => this.matchesProject(item, withoutPeriod))) {
+    const evaluated = allProjects.map((project) => ({ project, facets: this.matchFacets(project, query) }));
+    // Projects matching every filter except `skip` (or all of them when `skip` is omitted).
+    const matching = (skip?: FacetKey): Project[] =>
+      evaluated
+        .filter(({ facets }) => FACET_KEYS.every((key) => key === skip || facets[key]))
+        .map(({ project }) => project);
+
+    const projectYears = (project: Project): number[] => {
       const period = parsePeriodYears(toStringValue(toRecord(project.excelData)["Период реализации"]));
       const fromYear = project.startYear ?? parseYear(project.startDate) ?? period.startYear;
       const toYear = project.endYear ?? parseYear(project.endDate) ?? period.endYear ?? fromYear;
-      if (fromYear && toYear && toYear >= fromYear) {
-        for (let currentYear = fromYear; currentYear <= toYear; currentYear += 1) {
-          yearCounts.push(currentYear);
-        }
-      }
-    }
-
-    const years: number[] = [];
-    const regions: string[] = [];
-    const irn: string[] = [];
-    const financingType: string[] = [];
-    const cofinancing: string[] = [];
-    const priority: string[] = [];
-    const competition: string[] = [];
-    const applicant: string[] = [];
-    const customer: string[] = [];
-    const status: string[] = [];
-    const expense: string[] = [];
-
-    for (const project of projects) {
-      const excelData = toRecord(project.excelData);
-
-      const period = parsePeriodYears(toStringValue(excelData["Период реализации"]));
-      const fromYear = project.startYear ?? parseYear(project.startDate) ?? period.startYear;
-      const toYear = project.endYear ?? parseYear(project.endDate) ?? period.endYear ?? fromYear;
+      const years: number[] = [];
       if (fromYear && toYear && toYear >= fromYear) {
         for (let currentYear = fromYear; currentYear <= toYear; currentYear += 1) {
           years.push(currentYear);
         }
       }
+      return years;
+    };
 
-      regions.push(project.region);
-      irn.push(project.id);
-      financingType.push(project.financingType ?? "");
-      cofinancing.push(getCofinancingLabel(excelData));
-      priority.push(project.priority ?? "");
-      competition.push(project.contest ?? "");
-      applicant.push(project.lead);
-      customer.push(project.customer ?? "");
-      status.push(project.status);
+    const facet = (key: FacetKey, pick: (project: Project) => string): FilterCount[] =>
+      toCountedStrings(matching(key).map(pick));
 
+    const projects = matching();
+    const years = projects.flatMap(projectYears);
+    // Projects running in each year, counted with every filter except the period itself.
+    const yearCounts = matching("period").flatMap(projectYears);
+
+    const expense: string[] = [];
+    for (const project of projects) {
+      const excelData = toRecord(project.excelData);
       for (const [category, keys] of Object.entries(EXPENSE_CATEGORY_KEYS)) {
         if (pickExcelNumber(excelData, keys) > 0) {
           expense.push(category);
@@ -519,20 +560,21 @@ export class FinanceService {
     const maxYear = yearValues.length > 0 ? yearValues[yearValues.length - 1] : 0;
 
     return {
-      region: toCountedStrings(regions),
+      total: projects.length,
+      region: facet("region", (project) => project.region),
       yearRange: toCountedNumbers(years),
       yearCounts: toCountedNumbers(yearCounts),
       minYear,
       maxYear,
-      irn: toCountedStrings(irn),
-      financingType: toCountedStrings(financingType),
-      cofinancing: toCountedStrings(cofinancing),
+      irn: facet("irn", (project) => project.id),
+      financingType: facet("financingType", (project) => project.financingType ?? ""),
+      cofinancing: facet("cofinancing", (project) => getCofinancingLabel(toRecord(project.excelData))),
       expense: toCountedStrings(expense),
-      priority: toCountedStrings(priority),
-      competition: toCountedStrings(competition),
-      applicant: toCountedStrings(applicant),
-      customer: toCountedStrings(customer),
-      status: toCountedStrings(status)
+      priority: facet("priority", (project) => project.priority ?? ""),
+      competition: facet("competition", (project) => project.contest ?? ""),
+      applicant: facet("applicant", (project) => project.lead),
+      customer: facet("customer", (project) => project.customer ?? ""),
+      status: facet("status", (project) => project.status)
     };
   }
 
@@ -565,55 +607,34 @@ export class FinanceService {
   }
 
   private matchesProject(project: Project, filters: FinanceSummaryFilters): boolean {
+    const facets = this.matchFacets(project, filters);
+    return FACET_KEYS.every((key) => facets[key]);
+  }
+
+  // Whether the project passes each filter separately; used both for plain filtering and for
+  // the faceted option lists in getFilterMeta.
+  private matchFacets(project: Project, filters: FinanceSummaryFilters): Record<FacetKey, boolean> {
     const excelData = toRecord(project.excelData);
 
-    if (!matchesRegion(project.region, filters.region)) {
-      return false;
-    }
-
-    if (!matchesText(project.id, filters.irn)) {
-      return false;
-    }
-
-    if (!matchesText(project.financingType ?? "", filters.financingType)) {
-      return false;
-    }
-
-    if (!matchesText(project.priority ?? "", filters.priority)) {
-      return false;
-    }
-
-    if (!matchesText(project.contest ?? "", filters.competition)) {
-      return false;
-    }
-
-    if (!matchesText(project.lead, filters.applicant)) {
-      return false;
-    }
-
-    if (!matchesText(project.customer ?? "", filters.customer)) {
-      return false;
-    }
-
-    if (!matchesText(project.status, filters.status)) {
-      return false;
-    }
-
-    const cofinancingLabel = getCofinancingLabel(excelData);
-    if (!matchesText(cofinancingLabel, filters.cofinancing)) {
-      return false;
-    }
-
+    // A contest is tied to the period through the implementation years of its projects
+    // (overlap with the selected range), the same rule as for every other filter here.
     const period = parsePeriodYears(toStringValue(excelData["Период реализации"]));
     const projectStart = project.startYear ?? parseYear(project.startDate) ?? period.startYear;
     const projectEnd = project.endYear ?? parseYear(project.endDate) ?? period.endYear ?? projectStart;
     const rangeFrom = filters.year ?? filters.startYear ?? filters.yearFrom;
     const rangeTo = filters.year ?? filters.endYear ?? filters.yearTo ?? filters.yearFrom;
 
-    if (!overlapPeriod(projectStart, projectEnd, rangeFrom, rangeTo)) {
-      return false;
-    }
-
-    return true;
+    return {
+      region: matchesRegion(project.region, filters.region),
+      irn: matchesExact(project.id, filters.irn),
+      financingType: matchesText(project.financingType ?? "", filters.financingType),
+      cofinancing: matchesExact(getCofinancingLabel(excelData), filters.cofinancing),
+      priority: matchesExact(project.priority ?? "", filters.priority),
+      competition: matchesExact(project.contest ?? "", filters.competition),
+      applicant: matchesExact(project.lead, filters.applicant),
+      customer: matchesExact(project.customer ?? "", filters.customer),
+      status: matchesExact(project.status, filters.status),
+      period: overlapPeriod(projectStart, projectEnd, rangeFrom, rangeTo)
+    };
   }
 }
