@@ -168,6 +168,7 @@
 .projects-filter-item input[type="text"] {
 	background-image: none;
 	padding-right: 0.65rem;
+	box-sizing: border-box;
 }
 
 .projects-filter-badge {
@@ -730,4 +731,35 @@
 		flex: 1 1 100%;
 		justify-content: center;
 	}
+}
+
+.projects-sort-bar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.6rem;
+	margin-bottom: 0.75rem;
+}
+
+.projects-sort-bar label {
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: #64748b;
+}
+
+.projects-sort-bar select {
+	padding: 0.45rem 0.65rem;
+	border-radius: 8px;
+	border: 1px solid rgba(148, 163, 184, 0.45);
+	background: #f8fafc;
+	color: #0f172a;
+	font-weight: 500;
+	font-size: 0.875rem;
+	cursor: pointer;
+}
+
+.projects-sort-bar select:focus {
+	outline: none;
+	border-color: #93c5fd;
+	box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.35);
 }

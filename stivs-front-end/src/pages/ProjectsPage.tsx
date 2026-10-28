@@ -21,6 +21,9 @@ import { translatePriority, translateProjectTitle } from '../utils/dataTranslati
 
 type ProjectStatus = 'active' | 'completed' | 'suspended' | 'draft';
 type TrlLevel = 3 | 4 | 5 | 6 | 7 | 8 | 9;
+// Whole-list sort done by the backend (the "Сортировка" select, as on the Employees page).
+type ProjectSort = 'amount_desc' | 'amount_asc' | 'title_asc' | 'title_desc' | 'year_desc' | 'year_asc';
+const PROJECT_SORTS: ProjectSort[] = ['amount_desc', 'amount_asc', 'title_asc', 'title_desc', 'year_desc', 'year_asc'];
 type DropdownFilterKey = 'irn' | 'financingType' | 'applicant' | 'customer' | 'mrnti';
 
 interface Project {
@@ -58,6 +61,8 @@ const DEFAULT_FILTERS: FilterState = {
 	mrnti: 'all',
 	status: 'all',
 	trl: 'all',
+	keywords: '',
+	sort: 'amount_desc',
 };
 
 type ColumnKey =
@@ -193,6 +198,8 @@ interface FilterState {
 	mrnti: string;
 	status: string;
 	trl: TrlLevel | 'all';
+	keywords: string;
+	sort: ProjectSort;
 }
 
 interface SortState {
@@ -486,7 +493,41 @@ const ProjectsPage: React.FC = () => {
 		[visibleColumns, columnDefinitionsLocal],
 	);
 
+	const handleServerSortChange = (sortValue: ProjectSort) => {
+		setFilters((prev) => ({ ...prev, sort: sortValue }));
+		setAppliedFilters((prev) => ({ ...prev, sort: sortValue }));
+		setSort({ key: '', direction: '' });
+		setCurrentPage(1);
+	};
+
+	// Title and amount sort the whole list on the backend; other columns sort the current page.
+	const serverSortColumns: Partial<Record<keyof Project, ['asc' | 'desc', ProjectSort, ProjectSort]>> = {
+		title: ['asc', 'title_asc', 'title_desc'],
+		financingTotal: ['desc', 'amount_desc', 'amount_asc'],
+	};
+
+	const serverSortState = (key: keyof Project): 'asc' | 'desc' | undefined => {
+		const entry = serverSortColumns[key];
+		if (!entry || sort.key) {
+			return undefined;
+		}
+		const [, first, second] = entry;
+		if (appliedFilters.sort === first) {
+			return first.endsWith('asc') ? 'asc' : 'desc';
+		}
+		if (appliedFilters.sort === second) {
+			return second.endsWith('asc') ? 'asc' : 'desc';
+		}
+		return undefined;
+	};
+
 	const handleSort = (key: keyof Project) => {
+		const serverEntry = serverSortColumns[key];
+		if (serverEntry) {
+			const [, first, second] = serverEntry;
+			handleServerSortChange(appliedFilters.sort === first ? second : first);
+			return;
+		}
 		setSort((prev) => {
 			if (prev.key === key) {
 				const direction = prev.direction === 'asc' ? 'desc' : 'asc';
@@ -639,6 +680,8 @@ const ProjectsPage: React.FC = () => {
 				trl: appliedFilters.trl === 'all' ? undefined : appliedFilters.trl,
 				startYear: appliedFilters.startYear,
 				endYear: appliedFilters.endYear,
+				keywords: appliedFilters.keywords.trim() || undefined,
+				sort: appliedFilters.sort,
 				page: 1,
 				limit: exportLimit,
 				export: 'pdf',
@@ -867,6 +910,23 @@ const ProjectsPage: React.FC = () => {
 						<div className="projects-filter-title">{t('projects_filter_filters_title')}</div>
 						<div className="projects-filters-grid">
 							<div className="projects-filter-item">
+								<label htmlFor="filter-keywords">{t('projects_label_keywords')}</label>
+								<input
+									id="filter-keywords"
+									type="text"
+									value={filters.keywords}
+									placeholder={t('projects_placeholder_keywords')}
+									title={t('projects_keywords_hint')}
+									onChange={(event) => handleFilterChange('keywords', event.target.value)}
+									onKeyDown={(event) => {
+										if (event.key === 'Enter') {
+											applyFilters();
+										}
+									}}
+								/>
+							</div>
+
+							<div className="projects-filter-item">
 								<label htmlFor="filter-irn">
 									{t('projects_label_irn')}
 									<span className="projects-filter-badge">доступно {projectAvailableCounts.irn}</span>
@@ -1050,13 +1110,30 @@ const ProjectsPage: React.FC = () => {
 				<main className="projects-main">
 					<section className="projects-table-section">
 						{!can('view_full') && <PreviewNotice total={pageMeta.total} />}
+						<div className="projects-sort-bar">
+							<label htmlFor="projects-sort">{t('projects_sort_label')}</label>
+							<select
+								id="projects-sort"
+								value={appliedFilters.sort}
+								onChange={(event) => handleServerSortChange(event.target.value as ProjectSort)}
+							>
+								{PROJECT_SORTS.map((option) => (
+									<option key={option} value={option}>
+										{t(`projects_sort_${option}`)}
+									</option>
+								))}
+							</select>
+						</div>
 						<DualScroll className="projects-table-wrapper">
 							<table className="projects-table">
 								<thead>
 									<tr>
 										{activeColumns.map((column) => {
 											if (column.sortKey) {
-												const headerState = sort.key === column.sortKey ? sort.direction : undefined;
+												const headerState =
+													serverSortColumns[column.sortKey] !== undefined
+														? serverSortState(column.sortKey)
+														: sort.key === column.sortKey ? sort.direction : undefined;
 												return (
 													<th
 														key={column.key}

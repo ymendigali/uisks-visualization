@@ -19,6 +19,9 @@ export type ProjectListFilters = {
   startYear?: number;
   endYear?: number;
   q?: string;
+  // Words looked up in titles, abstract and classifiers; all of them must occur.
+  keywords?: string;
+  sort?: string;
 } & PaginationInput;
 
 export type EmployeeListFilters = {

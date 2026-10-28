@@ -262,6 +262,8 @@ export const projectsApi = {
     startYear?: number;
     endYear?: number;
     q?: string;
+    keywords?: string;
+    sort?: string;
     // Export request: checked (verified legal entity, PDF only) and journaled by the backend.
     export?: 'pdf';
     page?: number;
@@ -282,6 +284,7 @@ export const projectsApi = {
     priority?: string;
     applicant?: string;
     q?: string;
+    keywords?: string;
   }) {
     return apiRequest<ProjectFilterMeta>(withQuery('/api/projects/filters-meta', query));
   },

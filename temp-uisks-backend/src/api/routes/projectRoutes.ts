@@ -35,6 +35,8 @@ export const buildProjectRoutes = (
         startYear: Number.isFinite(startYearRaw) ? startYearRaw : undefined,
         endYear: Number.isFinite(endYearRaw) ? endYearRaw : undefined,
         q: req.query.q?.toString(),
+        keywords: req.query.keywords?.toString(),
+        sort: req.query.sort?.toString(),
         ...pagination
       });
       res.status(200).json(projects);
@@ -68,7 +70,8 @@ export const buildProjectRoutes = (
         trl: Number.isFinite(trlRaw) ? trlRaw : undefined,
         startYear: Number.isFinite(startYearRaw) ? startYearRaw : undefined,
         endYear: Number.isFinite(endYearRaw) ? endYearRaw : undefined,
-        q: req.query.q?.toString()
+        q: req.query.q?.toString(),
+        keywords: req.query.keywords?.toString()
       });
       res.status(200).json(filters);
     })

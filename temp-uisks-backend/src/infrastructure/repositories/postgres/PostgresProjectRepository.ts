@@ -349,6 +349,74 @@ const countProjectsByYear = (projects: Project[]): Array<{ value: number; count:
     .map(([value, count]) => ({ value, count }));
 };
 
+// Keyword search covers the descriptive fields of a project, in all languages present.
+const KEYWORD_EXCEL_PATTERN =
+  /^(Наименование|Реферат|Классификатор научных направлений|Специализированное направление|Предметное направление|Продукция, предлагаемая к реализации|Вид исследования|МРНТИ)/;
+
+const toKeywordForm = (value: string): string => normalize(value).replace(/ё/g, "е");
+
+// Several words separated by spaces or commas; a project must contain every one of them.
+const toKeywords = (value?: string): string[] =>
+  isNoFilterValue(value)
+    ? []
+    : Array.from(new Set(toKeywordForm(String(value)).split(/[\s,;]+/).filter(Boolean)));
+
+const keywordTextCache = new WeakMap<Project, string>();
+
+const keywordText = (project: Project): string => {
+  const cached = keywordTextCache.get(project);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const excelValues = Object.entries(project.excelData ?? {})
+    .filter(([key]) => KEYWORD_EXCEL_PATTERN.test(key))
+    .map(([, value]) => toStringValue(value));
+  const text = toKeywordForm([project.title, project.contest ?? "", project.priority ?? "", ...excelValues].join(" "));
+  keywordTextCache.set(project, text);
+  return text;
+};
+
+// Whole-list sorting (before pagination), chosen in the "Сортировка" select. Without a sort
+// the list keeps the table order.
+const titleSortKey = (project: Project): string => project.title.replace(/^[^\p{L}\p{N}]+/u, "");
+
+const hasCyrillicTitle = (project: Project): boolean => /^[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(titleSortKey(project));
+
+// Cyrillic titles first (as on the Employees page), then the rest; direction applies within each group.
+const compareTitles = (a: Project, b: Project, direction: 1 | -1 = 1): number =>
+  Number(hasCyrillicTitle(b)) - Number(hasCyrillicTitle(a)) ||
+  direction * titleSortKey(a).localeCompare(titleSortKey(b), "ru", { sensitivity: "base" });
+
+const sortProjects = (projects: Project[], sort?: string): Project[] => {
+  const byNumber = (value: (project: Project) => number | null | undefined, direction: 1 | -1) =>
+    [...projects].sort((a, b) => {
+      const left = value(a);
+      const right = value(b);
+      // Projects without the value go last in both directions.
+      if (left === null || left === undefined || right === null || right === undefined) {
+        return Number(left === null || left === undefined) - Number(right === null || right === undefined) || compareTitles(a, b);
+      }
+      return direction * (left - right) || compareTitles(a, b);
+    });
+
+  switch (sort) {
+    case "amount_desc":
+      return byNumber((project) => project.budget, -1);
+    case "amount_asc":
+      return byNumber((project) => project.budget, 1);
+    case "title_asc":
+      return [...projects].sort((a, b) => compareTitles(a, b));
+    case "title_desc":
+      return [...projects].sort((a, b) => compareTitles(a, b, -1));
+    case "year_desc":
+      return byNumber((project) => project.startYear, -1);
+    case "year_asc":
+      return byNumber((project) => project.startYear, 1);
+    default:
+      return projects;
+  }
+};
+
 export class PostgresProjectRepository implements ProjectRepository {
   private readonly localProjects = new Map<string, Project>();
   private readonly deletedProjectIds = new Set<string>();
@@ -364,7 +432,7 @@ export class PostgresProjectRepository implements ProjectRepository {
   }
 
   async list(filters: ProjectListFilters): Promise<PaginatedResult<Project>> {
-    const allProjects = await this.listAll(filters);
+    const allProjects = sortProjects(await this.listAll(filters), filters.sort);
     return paginateArray(allProjects, filters);
   }
 
@@ -565,6 +633,7 @@ export class PostgresProjectRepository implements ProjectRepository {
     startYear?: number;
     endYear?: number;
     q?: string;
+    keywords?: string;
   }): Promise<Project[]> {
     const base = await this.loadBase();
 
@@ -580,6 +649,7 @@ export class PostgresProjectRepository implements ProjectRepository {
       const customerFilter = isNoFilterValue(filters.customer) ? undefined : filters.customer;
       const mrntiFilter = toMultiFilter(filters.mrnti);
       const qFilter = isNoFilterValue(filters.q) ? undefined : filters.q;
+      const keywordFilter = toKeywords(filters.keywords);
 
       if (irnFilter && !isSame(project.id, irnFilter)) {
         return false;
@@ -640,6 +710,13 @@ export class PostgresProjectRepository implements ProjectRepository {
         const effectiveFilterStart = filterStart ?? filterEnd ?? projectStart;
         const effectiveFilterEnd = filterEnd ?? filterStart ?? projectEnd;
         if (projectEnd < effectiveFilterStart || projectStart > effectiveFilterEnd) {
+          return false;
+        }
+      }
+
+      if (keywordFilter.length > 0) {
+        const text = keywordText(project);
+        if (!keywordFilter.every((word) => text.includes(word))) {
           return false;
         }
       }

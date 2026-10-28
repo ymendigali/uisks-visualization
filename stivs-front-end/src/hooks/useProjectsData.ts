@@ -15,6 +15,8 @@ interface ProjectsFilterParams {
   trl: number | 'all';
   startYear: number;
   endYear: number;
+  keywords: string;
+  sort: string;
 }
 
 interface UseProjectsDataParams<TProject> {
@@ -94,6 +96,7 @@ export const useProjectsData = <TProject>({
           priority: filters.priority === 'all' ? undefined : filters.priority,
           applicant: filters.applicant === 'all' ? undefined : filters.applicant,
           q: debouncedSearch || undefined,
+          keywords: filters.keywords.trim() || undefined,
         });
 
         setProjectFiltersMeta({
@@ -115,6 +118,7 @@ export const useProjectsData = <TProject>({
     filters.irn,
     filters.priority,
     filters.status,
+    filters.keywords,
     debouncedSearch,
     regionNameById,
     selectedRegionId,
@@ -140,6 +144,8 @@ export const useProjectsData = <TProject>({
       trl: filters.trl === 'all' ? undefined : filters.trl,
       startYear: filters.startYear,
       endYear: filters.endYear,
+      keywords: filters.keywords.trim() || undefined,
+      sort: filters.sort,
     }, signal),
   [
     currentPage,
@@ -155,6 +161,8 @@ export const useProjectsData = <TProject>({
     filters.trl,
     filters.startYear,
     filters.endYear,
+    filters.keywords,
+    filters.sort,
     debouncedSearch,
     selectedRegionId,
     regionNameById,
