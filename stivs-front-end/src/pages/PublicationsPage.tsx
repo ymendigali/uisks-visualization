@@ -26,6 +26,7 @@ import { translatePriority } from '../utils/dataTranslations';
 import PageLoader from '../components/PageLoader/PageLoader';
 import DownloadableChart from '../components/Access/DownloadableChart';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
+import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
 import { useAccess } from '../context/AccessContext';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import ResultsHeatmap from '../components/ResultsHeatmap/ResultsHeatmap';
@@ -222,17 +223,6 @@ const PublicationsPage: React.FC = () => {
   const mrntiOptions = useMemo(() => toSelectOptions(filterOptions?.mrnti), [filterOptions?.mrnti]);
   const statusOptions = useMemo(() => toSelectOptions(filterOptions?.status), [filterOptions?.status]);
 
-  const handleRangeChange = (key: 'startYear' | 'endYear', value: number) => {
-    setFilters((prev) => {
-      const prevStart = prev.startYear ?? yearBounds.min;
-      const prevEnd = prev.endYear ?? yearBounds.max;
-      if (key === 'startYear') {
-        return { ...prev, startYear: Math.min(value, prevEnd), endYear: prevEnd };
-      }
-      return { ...prev, startYear: prevStart, endYear: Math.max(value, prevStart) };
-    });
-  };
-
   const handleSelectChange = (key: keyof FilterState, value: string) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
@@ -293,15 +283,6 @@ const PublicationsPage: React.FC = () => {
     [selectedRegionId, setSelectedRegionId],
   );
 
-  const rangeBackgroundStyle = useMemo(() => {
-    const total = Math.max(yearBounds.max - yearBounds.min, 1);
-    const startPercent = ((startYear - yearBounds.min) / total) * 100;
-    const endPercent = ((endYear - yearBounds.min) / total) * 100;
-    return {
-      '--range-start': `${startPercent}%`,
-      '--range-end': `${endPercent}%`,
-    } as CSSProperties;
-  }, [startYear, endYear, yearBounds]);
 
   const summary = data?.summary ?? emptySummary;
   const timeseries = useMemo(() => data?.timeseries ?? [], [data?.timeseries]);
@@ -581,31 +562,14 @@ const PublicationsPage: React.FC = () => {
 
           <section className="publications-filter-group" aria-label={t('publications_filters_years_aria')}>
             <div className="publications-filter-title">{t('publications_filters_years_title')}</div>
-            <div className="period-range-slider" style={rangeBackgroundStyle}>
-              <div className="period-range-values">
-                <span className="period-range-value">{startYear}</span>
-                <span className="period-range-value">{endYear}</span>
-              </div>
-              <div className="period-range-track" />
-              <div className="period-range-inputs">
-                <input
-                  type="range"
-                  min={yearBounds.min}
-                  max={yearBounds.max}
-                  value={startYear}
-                  onChange={(event) => handleRangeChange('startYear', Number(event.target.value))}
-                  className="period-range-thumb"
-                />
-                <input
-                  type="range"
-                  min={yearBounds.min}
-                  max={yearBounds.max}
-                  value={endYear}
-                  onChange={(event) => handleRangeChange('endYear', Number(event.target.value))}
-                  className="period-range-thumb period-range-thumb--upper"
-                />
-              </div>
-            </div>
+            <PeriodRangeFilter
+              idPrefix="publications-period"
+              min={yearBounds.min}
+              max={yearBounds.max}
+              startYear={startYear}
+              endYear={endYear}
+              onChange={(nextStart, nextEnd) => setFilters((prev) => ({ ...prev, startYear: nextStart, endYear: nextEnd }))}
+            />
           </section>
 
           <div className="publications-filter-grid">

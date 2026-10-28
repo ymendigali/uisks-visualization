@@ -19,6 +19,8 @@ export const buildDashboardRoutes = (dashboardService: DashboardService): Router
       const region = req.query.region?.toString();
       const startYearRaw = req.query.startYear ? Number(req.query.startYear) : undefined;
       const endYearRaw = req.query.endYear ? Number(req.query.endYear) : undefined;
+      const yearFromRaw = req.query.yearFrom ? Number(req.query.yearFrom) : undefined;
+      const yearToRaw = req.query.yearTo ? Number(req.query.yearTo) : undefined;
       const priority =
         req.query.priority?.toString() ??
         req.query.direction?.toString() ??
@@ -35,6 +37,8 @@ export const buildDashboardRoutes = (dashboardService: DashboardService): Router
         startYear: Number.isFinite(startYearRaw) ? startYearRaw : undefined,
         endYear: Number.isFinite(endYearRaw) ? endYearRaw : undefined,
         periods: req.query.periods?.toString(),
+        yearFrom: Number.isFinite(yearFromRaw) ? yearFromRaw : undefined,
+        yearTo: Number.isFinite(yearToRaw) ? yearToRaw : undefined,
         priority,
         organization
       });

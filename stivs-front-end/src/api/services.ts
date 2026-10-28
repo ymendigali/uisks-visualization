@@ -449,6 +449,9 @@ export const dashboardApi = {
     region?: string;
     startYear?: number;
     endYear?: number;
+    // Year range from the period slider (projects running at any time within it).
+    yearFrom?: number;
+    yearTo?: number;
     // Several exact periods joined by "||".
     periods?: string;
   }) {

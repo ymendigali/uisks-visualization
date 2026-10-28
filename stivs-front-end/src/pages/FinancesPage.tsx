@@ -30,7 +30,7 @@ import { renderTableImage } from '../utils/tableImage';
 import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import { joinMultiValue } from '../utils/multiValue';
-import YearRangeFilter from '../components/YearRangeFilter/YearRangeFilter';
+import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
 
 ChartJS.register(
   CategoryScale,
@@ -1175,14 +1175,13 @@ const FinancesPage: React.FC = () => {
             <label htmlFor="filter-period">{t('filter_year_range')}</label>
             <span className="finances-filter-value">{filters.startYear} — {filters.endYear}</span>
           </div>
-          <YearRangeFilter
+          <PeriodRangeFilter
             idPrefix="finances-period"
             min={periodRange.min}
             max={periodRange.max}
             startYear={filters.startYear}
             endYear={filters.endYear}
-            counts={apiFilterMeta?.yearCounts}
-            onApply={(startYear, endYear) => setFilters((prev) => ({ ...prev, startYear, endYear }))}
+            onChange={(startYear, endYear) => setFilters((prev) => ({ ...prev, startYear, endYear }))}
           />
         </div>
 

@@ -12,7 +12,7 @@ import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
 import { ApiError } from '../api/client';
 import Pagination from '../components/Pagination/Pagination';
-import YearRangeFilter from '../components/YearRangeFilter/YearRangeFilter';
+import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import DualScroll from '../components/DualScroll/DualScroll';
@@ -895,14 +895,13 @@ const ProjectsPage: React.FC = () => {
 
 					<div className="projects-filter-block">
 						<div className="projects-filter-title">{t('projects_filter_period_title')}</div>
-						<YearRangeFilter
+						<PeriodRangeFilter
 							idPrefix="projects-period"
 							min={YEAR_RANGE.min}
 							max={YEAR_RANGE.max}
 							startYear={appliedFilters.startYear}
 							endYear={appliedFilters.endYear}
-							counts={projectFiltersMeta?.yearCounts}
-							onApply={handlePeriodApply}
+							onChange={handlePeriodApply}
 						/>
 					</div>
 

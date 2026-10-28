@@ -10,6 +10,9 @@ type DashboardSummaryFilters = {
   endYear?: number;
   // Several exact periods ("2022-2024||2024-2026"); takes precedence over startYear/endYear.
   periods?: string;
+  // Year range from the period slider: projects running at any time within it.
+  yearFrom?: number;
+  yearTo?: number;
   // Priority and organization accept several values joined by "||" (any of them matches).
   priority?: string;
   organization?: string;
@@ -323,6 +326,8 @@ export class DashboardService {
     const key = JSON.stringify([
       filters.region ?? "",
       toPeriodRanges(filters),
+      filters.yearFrom ?? "",
+      filters.yearTo ?? "",
       filters.priority ?? "",
       filters.organization ?? ""
     ]);
@@ -354,6 +359,14 @@ export class DashboardService {
       const periodRange = parseYearRangeFromPeriod(pickExcelString(excelData, ["Период реализации"]));
       const startYear = project.startYear ?? parseYear(project.startDate) ?? periodRange.startYear;
       const endYear = project.endYear ?? parseYear(project.endDate) ?? periodRange.endYear ?? startYear;
+      if (filters.yearFrom !== undefined || filters.yearTo !== undefined) {
+        if (!startYear || !endYear) {
+          return false;
+        }
+        if ((filters.yearFrom !== undefined && endYear < filters.yearFrom) || (filters.yearTo !== undefined && startYear > filters.yearTo)) {
+          return false;
+        }
+      }
       return periodRanges.length === 0 || findMatchingPeriod(startYear, endYear, periodRanges) !== undefined;
     });
 

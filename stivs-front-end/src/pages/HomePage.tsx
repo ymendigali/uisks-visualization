@@ -13,6 +13,7 @@ import { dashboardApi, mapRegionToId } from '../api/services';
 import type { DashboardFilterOptions, DashboardRegionSummary, DashboardSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
+import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
 import { joinMultiValue } from '../utils/multiValue';
 import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
@@ -39,6 +40,8 @@ const regionMetricValue = (item: DashboardRegionSummary, metric: HeatMetric): nu
   }
 };
 
+const DEFAULT_YEAR_BOUNDS = { min: 2022, max: 2028 };
+
 const HomePage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { selectedRegionId, selectedRegion, setSelectedRegionId } = useRegionContext();
@@ -53,7 +56,8 @@ const HomePage: React.FC = () => {
   const [isFiltersLoading, setIsFiltersLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   // Multi-select filters: an empty list means "all".
-  const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
+  // Period slider; null keeps the whole range of project years (no period filter).
+  const [yearRange, setYearRange] = useState<{ start: number; end: number } | null>(null);
   const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
   const [selectedOrganizations, setSelectedOrganizations] = useState<string[]>([]);
   const [regionBreakdown, setRegionBreakdown] = useState<DashboardRegionSummary[]>([]);
@@ -75,14 +79,23 @@ const HomePage: React.FC = () => {
     void loadDashboardFilters();
   }, []);
 
+  // Slider bounds: the years covered by project periods ("2022-2024", ...).
+  const yearBounds = useMemo(() => {
+    const years = dashboardFilters.period.flatMap((option) => (option.value.match(/\d{4}/g) ?? []).map(Number));
+    return years.length ? { min: Math.min(...years), max: Math.max(...years) } : DEFAULT_YEAR_BOUNDS;
+  }, [dashboardFilters.period]);
+  const selectedYears = yearRange ?? { start: yearBounds.min, end: yearBounds.max };
+  const isFullYearRange = selectedYears.start <= yearBounds.min && selectedYears.end >= yearBounds.max;
+
   // Query shared by the summary and the per-region breakdown (which always spans all regions).
   const filterQuery = useMemo(
     () => ({
       priority: joinMultiValue(selectedPriorities),
       organization: joinMultiValue(selectedOrganizations),
-      periods: joinMultiValue(selectedPeriods),
+      yearFrom: isFullYearRange ? undefined : selectedYears.start,
+      yearTo: isFullYearRange ? undefined : selectedYears.end,
     }),
-    [selectedOrganizations, selectedPeriods, selectedPriorities],
+    [isFullYearRange, selectedOrganizations, selectedPriorities, selectedYears.end, selectedYears.start],
   );
 
   useEffect(() => {
@@ -371,15 +384,14 @@ const HomePage: React.FC = () => {
             </div>
 
             <div className="home-filter-group">
-              <label htmlFor="home-filter-year">{t('filter_year_range')}</label>
-              <MultiSelect
-                id="home-filter-year"
-                className="home-filter-select"
-                values={selectedPeriods}
-                onChange={setSelectedPeriods}
-                options={dashboardFilters.period}
-                allLabel={t('filter_all_periods')}
-                disabled={isFiltersLoading}
+              <label htmlFor="home-filter-year-start">{t('filter_year_range')}</label>
+              <PeriodRangeFilter
+                idPrefix="home-filter-year"
+                min={yearBounds.min}
+                max={yearBounds.max}
+                startYear={selectedYears.start}
+                endYear={selectedYears.end}
+                onChange={(start, end) => setYearRange({ start, end })}
               />
             </div>
           </section>

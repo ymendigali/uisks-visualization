@@ -1,0 +1,139 @@
+.period-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+/* The two range inputs lie on top of each other over one track; only their thumbs take the pointer. */
+.period-filter-slider {
+  position: relative;
+  height: 22px;
+  margin: 0 7px;
+}
+
+.period-filter-track {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #cbd5e1 0%,
+    #cbd5e1 var(--range-start, 0%),
+    #2563eb var(--range-start, 0%),
+    #2563eb var(--range-end, 100%),
+    #cbd5e1 var(--range-end, 100%),
+    #cbd5e1 100%
+  );
+}
+
+.period-filter-thumb {
+  position: absolute;
+  inset: 0;
+  left: -7px;
+  width: calc(100% + 14px);
+  height: 22px;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.period-filter-thumb.is-on-top {
+  z-index: 2;
+}
+
+/* Vendor pseudo-elements stay in separate rules: a browser drops a whole rule with an unknown selector. */
+.period-filter-thumb::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: all;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #2563eb;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  cursor: pointer;
+}
+
+.period-filter-thumb::-moz-range-thumb {
+  pointer-events: all;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #2563eb;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+  cursor: pointer;
+}
+
+.period-filter-thumb::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.period-filter-thumb::-moz-range-track {
+  background: transparent;
+}
+
+.period-filter-thumb:focus-visible {
+  outline: none;
+}
+
+.period-filter-thumb:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+}
+
+.period-filter-thumb:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.3);
+}
+
+.period-filter-fields {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.period-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.period-filter-field span {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.period-filter-field:last-child {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.period-filter .period-filter-field input {
+  width: 5.5rem;
+  box-sizing: border-box;
+  padding: 0.35rem 0.4rem 0.35rem 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  background-image: none;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  appearance: auto;
+}
+
+.period-filter .period-filter-field input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
