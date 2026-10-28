@@ -2,14 +2,20 @@ import { EmployeeRepository, ProjectRepository, ProjectResultRepository } from "
 import { DashboardSummary } from "../../../domain/dashboard/DashboardSummary";
 import { MAX_LIMIT } from "../../ports/Pagination";
 import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
+import { splitMultiValue } from "../../../shared/filters/multiValue";
 
 type DashboardSummaryFilters = {
   region?: string;
   startYear?: number;
   endYear?: number;
+  // Several exact periods ("2022-2024||2024-2026"); takes precedence over startYear/endYear.
+  periods?: string;
+  // Priority and organization accept several values joined by "||" (any of them matches).
   priority?: string;
   organization?: string;
 };
+
+type PeriodRange = { startYear: number; endYear: number };
 
 type DashboardFilterOptions = {
   priority: string[];
@@ -63,18 +69,24 @@ const isNoFilterValue = (value?: string): boolean => {
   ].includes(normalized);
 };
 
-const matchesTextFilter = (source: string, filter?: string): boolean => {
-  if (isNoFilterValue(filter)) {
-    return true;
-  }
-
+const matchesSingleTextFilter = (source: string, filter: string): boolean => {
   const left = normalize(source);
-  const right = normalize(String(filter ?? ""));
+  const right = normalize(filter);
   if (!left || !right) {
     return false;
   }
 
   return left.includes(right) || right.includes(left);
+};
+
+// Matches when the source fits any of the selected values ("a||b").
+const matchesTextFilter = (source: string, filter?: string): boolean => {
+  const values = splitMultiValue(filter).filter((value) => !isNoFilterValue(value));
+  if (values.length === 0) {
+    return true;
+  }
+
+  return values.some((value) => matchesSingleTextFilter(source, value));
 };
 
 const matchesRegion = (itemRegion: string, filterRegion?: string): boolean => {
@@ -174,20 +186,24 @@ const parseYearRangeFromPeriod = (period: string): { startYear: number | null; e
 
 const formatPeriod = (startYear: number, endYear: number): string => `${startYear}-${endYear}`;
 
-const matchesPeriod = (
+// The selected periods: the "periods" list, else the single startYear–endYear pair.
+const toPeriodRanges = (filters: DashboardSummaryFilters): PeriodRange[] => {
+  const listed = splitMultiValue(filters.periods)
+    .map((value) => parseYearRangeFromPeriod(value))
+    .filter((range): range is PeriodRange => Boolean(range.startYear && range.endYear));
+  if (listed.length > 0) {
+    return listed;
+  }
+  return filters.startYear && filters.endYear ? [{ startYear: filters.startYear, endYear: filters.endYear }] : [];
+};
+
+// A project matches a period only when its implementation period is exactly that one.
+const findMatchingPeriod = (
   startYear: number | null,
   endYear: number | null,
-  filterStartYear?: number,
-  filterEndYear?: number
-): boolean => {
-  if (!filterStartYear || !filterEndYear) {
-    return true;
-  }
-  if (!startYear || !endYear) {
-    return false;
-  }
-  return startYear === filterStartYear && endYear === filterEndYear;
-};
+  ranges: PeriodRange[]
+): PeriodRange | undefined =>
+  ranges.find((range) => startYear === range.startYear && endYear === range.endYear);
 
 const detectFinancingType = (tags: string[], fallback?: string): "grant" | "program" | "contract" | "other" => {
   const source = `${tags.join(" ")} ${fallback ?? ""}`.toLowerCase();
@@ -304,12 +320,18 @@ export class DashboardService {
   private readonly summaryCache = new TtlCache<DashboardSummary>(CATALOG_CACHE_TTL_MS);
 
   getSummary(filters: DashboardSummaryFilters = {}): Promise<DashboardSummary> {
-    const key = JSON.stringify([filters.region ?? "", filters.startYear ?? "", filters.endYear ?? "", filters.priority ?? "", filters.organization ?? ""]);
+    const key = JSON.stringify([
+      filters.region ?? "",
+      toPeriodRanges(filters),
+      filters.priority ?? "",
+      filters.organization ?? ""
+    ]);
     return this.summaryCache.get(key, () => this.computeSummary(filters));
   }
 
   private async computeSummary(filters: DashboardSummaryFilters = {}): Promise<DashboardSummary> {
-    const { region, startYear: filterStartYear, endYear: filterEndYear, priority, organization } = filters;
+    const { region, priority, organization } = filters;
+    const periodRanges = toPeriodRanges(filters);
 
     const allProjects = (await this.listAllProjects()).filter((item) =>
       matchesRegion(item.region, region)
@@ -332,7 +354,7 @@ export class DashboardService {
       const periodRange = parseYearRangeFromPeriod(pickExcelString(excelData, ["Период реализации"]));
       const startYear = project.startYear ?? parseYear(project.startDate) ?? periodRange.startYear;
       const endYear = project.endYear ?? parseYear(project.endDate) ?? periodRange.endYear ?? startYear;
-      return matchesPeriod(startYear, endYear, filterStartYear, filterEndYear);
+      return periodRanges.length === 0 || findMatchingPeriod(startYear, endYear, periodRanges) !== undefined;
     });
 
     const budgetsByYearKeys = [
@@ -403,8 +425,9 @@ export class DashboardService {
         durationCount += 1;
       }
 
-      if (filterStartYear && filterEndYear && startYear === filterStartYear) {
-        const yearsInPeriod = filterEndYear - filterStartYear + 1;
+      const matchedPeriod = findMatchingPeriod(startYear, endYear, periodRanges);
+      if (matchedPeriod) {
+        const yearsInPeriod = matchedPeriod.endYear - matchedPeriod.startYear + 1;
         for (let index = 0; index < yearsInPeriod && index < budgetsByYearKeys.length; index += 1) {
           selectedYearBudgetRaw += pickExcelNumber(excelData, [budgetsByYearKeys[index]]);
         }
@@ -431,7 +454,7 @@ export class DashboardService {
       byRegionMap.set(regionKey, regionBucket);
     }
 
-    if (!filterStartYear || !filterEndYear) {
+    if (periodRanges.length === 0) {
       selectedYearBudgetRaw = projects.reduce((sum, project) => sum + Math.max(project.spent, 0), 0);
     }
 

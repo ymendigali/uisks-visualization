@@ -437,6 +437,8 @@ export const dashboardApi = {
     region?: string;
     startYear?: number;
     endYear?: number;
+    // Several exact periods joined by "||".
+    periods?: string;
   }) {
     return apiRequest<DashboardSummary>(withQuery('/api/dashboard/summary', query));
   },

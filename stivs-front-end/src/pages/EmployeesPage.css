@@ -296,7 +296,8 @@
 }
 
 .employees-filter-item select,
-.employees-filter-item input {
+.employees-filter-item input,
+.employees-filter-item .employees-multi-trigger {
     padding: 0.45rem 2rem 0.45rem 0.65rem;
     border-radius: 8px;
     border: 1px solid rgba(148, 163, 184, 0.35);
@@ -320,7 +321,8 @@
 }
 
 .employees-filter-item select:focus,
-.employees-filter-item input:focus {
+.employees-filter-item input:focus,
+.employees-filter-item .employees-multi-trigger:focus-visible {
     border-color: #2563eb;
     box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
     background: #ffffff;

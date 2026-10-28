@@ -26,6 +26,8 @@ import type { FinanceFilterMeta, FinanceFilterOptions, FinanceSummary } from '..
 import PageLoader from '../components/PageLoader/PageLoader';
 import DownloadableChart from '../components/Access/DownloadableChart';
 import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
+import MultiSelect from '../components/MultiSelect/MultiSelect';
+import { joinMultiValue } from '../utils/multiValue';
 import YearRangeFilter from '../components/YearRangeFilter/YearRangeFilter';
 
 ChartJS.register(
@@ -41,9 +43,6 @@ ChartJS.register(
 type FinancingType = string;
 type CofinancingType = 'all' | 'contract' | 'actual';
 type ExpenseCategory = 'salary' | 'travel' | 'support' | 'materials' | 'rent' | 'other';
-type PriorityDirection = 'all' | 'digital' | 'education' | 'biotech' | 'energy';
-type CompetitionName = 'all' | 'innovation' | 'grant2025' | 'pilot';
-type ApplicantType = 'all' | 'universities' | 'companies' | 'research';
 type CustomerType = 'all' | 'ministry' | 'state-companies' | 'private';
 type ProjectStatus = 'all' | 'active' | 'completed' | 'suspended';
 
@@ -54,9 +53,10 @@ interface FilterState {
   financingType: FinancingType;
   cofinancing: CofinancingType;
   expense: ExpenseCategory;
-  priority: PriorityDirection;
-  competition: CompetitionName;
-  applicant: ApplicantType;
+  // Multi-select filters: an empty list means "all".
+  priority: string[];
+  competition: string[];
+  applicant: string[];
   customer: CustomerType;
   status: ProjectStatus;
 }
@@ -182,6 +182,10 @@ const facetCount = (
   }, 0);
 };
 
+// Selected values of a faceted filter: multi-select filters hold a list, the others one value or 'all'.
+const selectedValuesOf = (value: string | string[]): string[] =>
+  Array.isArray(value) ? value : value === 'all' ? [] : [value];
+
 const clampValue = (value: number, min: number, max: number): number => {
   return Math.min(max, Math.max(min, value));
 };
@@ -216,9 +220,9 @@ const DEFAULT_FILTERS: FilterState = {
   financingType: 'all',
   cofinancing: 'all',
   expense: 'salary',
-  priority: 'all',
-  competition: 'all',
-  applicant: 'all',
+  priority: [],
+  competition: [],
+  applicant: [],
   customer: 'all',
   status: 'all',
 };
@@ -330,7 +334,10 @@ const FinancesPage: React.FC = () => {
         return options;
       }
       return options.filter(
-        (option) => option.value === 'all' || option.value === filters[key] || facetCount(facet, option.value, key) > 0,
+        (option) =>
+          option.value === 'all' ||
+          selectedValuesOf(filters[key]).includes(option.value) ||
+          facetCount(facet, option.value, key) > 0,
       );
     };
     return Object.fromEntries(FACETED_FILTERS.map((key) => [key, narrow(key)])) as Record<
@@ -399,9 +406,9 @@ const FinancesPage: React.FC = () => {
       irn: toQueryValue(filters.irn),
       financingType: toQueryValue(filters.financingType),
       cofinancing: toQueryValue(filters.cofinancing),
-      priority: toQueryValue(filters.priority),
-      competition: toQueryValue(filters.competition),
-      applicant: toQueryValue(filters.applicant),
+      priority: joinMultiValue(filters.priority),
+      competition: joinMultiValue(filters.competition),
+      applicant: joinMultiValue(filters.applicant),
       customer: toQueryValue(filters.customer),
       status: toQueryValue(filters.status),
     }),
@@ -448,20 +455,28 @@ const FinancesPage: React.FC = () => {
 
   const isFilterMetaCurrent = apiFilterMeta !== null && apiFilterMetaQuery === financeQuery;
 
-  // A selection left without data by a change elsewhere (period, region, another filter) is reset
-  // to 'all'. One filter per round: after a refetch the others may become valid again, so only
-  // as few selections as needed are dropped.
+  // A selection left without data by a change elsewhere (period, region, another filter) is dropped:
+  // a single-value filter goes back to 'all', a multi-select loses the values without data. One
+  // filter per round: after a refetch the others may become valid again, so only as few selections
+  // as needed are dropped.
   useEffect(() => {
     if (!isFilterMetaCurrent || !apiFilterMeta) {
       return;
     }
-    const stale = FACETED_FILTERS.find(
-      (key) => filters[key] !== 'all' && facetCount(apiFilterMeta[key], filters[key], key) === 0,
+    const hasData = (key: FacetedFilterKey, value: string) => facetCount(apiFilterMeta[key], value, key) > 0;
+    const stale = FACETED_FILTERS.find((key) =>
+      selectedValuesOf(filters[key]).some((value) => !hasData(key, value)),
     );
     if (!stale) {
       return;
     }
-    setFilters((prev) => ({ ...prev, [stale]: 'all' }));
+    setFilters((prev) => {
+      const current = prev[stale];
+      return {
+        ...prev,
+        [stale]: Array.isArray(current) ? current.filter((value) => hasData(stale, value)) : 'all',
+      };
+    });
     setResetFilterKeys((prev) => (prev.includes(stale) ? prev : [...prev, stale]));
   }, [apiFilterMeta, filters, isFilterMetaCurrent]);
 
@@ -1037,17 +1052,16 @@ const FinancesPage: React.FC = () => {
     [handleFinancingTypeSelect],
   );
 
-  const handlePriorityChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = event.target.value as PriorityDirection;
-    setFilters((prev) => ({ ...prev, priority: value }));
+  const handlePriorityChange = useCallback((values: string[]) => {
+    setFilters((prev) => ({ ...prev, priority: values }));
   }, []);
 
-  const handleCompetitionChange = useCallback((value: string) => {
-    setFilters((prev) => ({ ...prev, competition: value as CompetitionName }));
+  const handleCompetitionChange = useCallback((values: string[]) => {
+    setFilters((prev) => ({ ...prev, competition: values }));
   }, []);
 
-  const handleApplicantChange = useCallback((value: string) => {
-    setFilters((prev) => ({ ...prev, applicant: value as ApplicantType }));
+  const handleApplicantChange = useCallback((values: string[]) => {
+    setFilters((prev) => ({ ...prev, applicant: values }));
   }, []);
 
   const handleCustomerChange = useCallback((value: string) => {
@@ -1200,41 +1214,42 @@ const FinancesPage: React.FC = () => {
 
         <div className="finances-filter-group">
           <label htmlFor="filter-priority">{t('finances_filter_priority')}</label>
-          <select
+          <MultiSelect
             id="filter-priority"
             className="finances-filter-select"
-            value={filters.priority}
+            values={filters.priority}
             onChange={handlePriorityChange}
-          >
-            {PRIORITY_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.value === 'all' ? option.label : translatePriority(option.value, i18n.language)}
-              </option>
-            ))}
-          </select>
+            allLabel={PRIORITY_OPTIONS.find((option) => option.value === 'all')?.label ?? ''}
+            options={PRIORITY_OPTIONS.filter((option) => option.value !== 'all').map((option) => ({
+              value: option.value,
+              label: translatePriority(option.value, i18n.language),
+            }))}
+          />
         </div>
 
         <div className="finances-filter-group">
           <label htmlFor="filter-competition">{t('finances_filter_competition')}</label>
-          <SearchableSelect
+          <MultiSelect
             id="filter-competition"
-            value={filters.competition}
+            className="finances-filter-select"
+            values={filters.competition}
             onChange={handleCompetitionChange}
             allLabel={COMPETITION_OPTIONS.find((option) => option.value === 'all')?.label ?? ''}
-            placeholder={COMPETITION_OPTIONS.find((option) => option.value === 'all')?.label}
             options={COMPETITION_OPTIONS.filter((option) => option.value !== 'all')}
+            searchable
           />
         </div>
 
         <div className="finances-filter-group">
           <label htmlFor="filter-applicant">{t('finances_filter_applicant')}</label>
-          <SearchableSelect
+          <MultiSelect
             id="filter-applicant"
-            value={filters.applicant}
+            className="finances-filter-select"
+            values={filters.applicant}
             onChange={handleApplicantChange}
             allLabel={APPLICANT_OPTIONS.find((option) => option.value === 'all')?.label ?? ''}
-            placeholder={APPLICANT_OPTIONS.find((option) => option.value === 'all')?.label}
             options={APPLICANT_OPTIONS.filter((option) => option.value !== 'all')}
+            searchable
           />
         </div>
 

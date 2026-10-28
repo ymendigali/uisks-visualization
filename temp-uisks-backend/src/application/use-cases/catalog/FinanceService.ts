@@ -1,6 +1,7 @@
 import { FinanceHistoryItem, FinanceProject, FinanceSummary } from "../../../domain/catalog/Finance";
 import { FinanceRepository, ProjectRepository } from "../../ports/CatalogRepositories";
 import { Project } from "../../../domain/catalog/Project";
+import { splitMultiValue } from "../../../shared/filters/multiValue";
 
 type FinanceSummaryFilters = {
   year?: number;
@@ -124,10 +125,8 @@ const splitQueryValues = (value?: string): string[] => {
     return [];
   }
 
-  return toStringValue(value)
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
+  // Multi-select values are joined by "||" (names themselves contain commas).
+  return splitMultiValue(toStringValue(value));
 };
 
 // Substring match, kept only for the financing type: the UI offers the short "Коммерциализация"
@@ -161,11 +160,6 @@ const matchesExact = (source: string, filter?: string): boolean => {
   const sourceNormalized = normalize(source);
   if (!sourceNormalized) {
     return false;
-  }
-
-  // Values may themselves contain commas, so the whole string is tried before splitting.
-  if (sourceNormalized === normalize(toStringValue(filter))) {
-    return true;
   }
 
   return splitQueryValues(filter).some((value) => normalize(value) === sourceNormalized);

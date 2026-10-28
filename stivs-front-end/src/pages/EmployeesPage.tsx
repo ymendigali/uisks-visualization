@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { employeesApi, mapRegionToId, resolveRegionLabel } from '../api/services';
 import type { BackendEmployee } from '../api/types';
 import { H_INDEX_RANGE_BY_GROUP, useEmployeesData } from '../hooks/useEmployeesData';
-import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
+import MultiSelect from '../components/MultiSelect/MultiSelect';
+import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import PageLoader from '../components/PageLoader/PageLoader';
 import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
@@ -804,12 +805,13 @@ const EmployeesPage: React.FC = () => {
                   {t('filter_label_affiliate')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.affiliate}</span>
                 </label>
-                <SearchableSelect
+                <MultiSelect
                   id="affiliate-filter"
-                  value={filters.affiliateType}
-                  onChange={(nextValue) => handleFilterChange('affiliateType', nextValue as AffiliateType)}
+                  className="employees-multi-trigger"
+                  values={toMultiValues(filters.affiliateType)}
+                  onChange={(values) => handleFilterChange('affiliateType', fromMultiValues(values))}
                   allLabel={t('filter_option_all')}
-                  placeholder={t('filter_affiliate_placeholder')}
+                  searchable
                   options={allAffiliateTypes.map((affiliateOption) => ({
                     value: affiliateOption,
                     label:
@@ -925,25 +927,25 @@ const EmployeesPage: React.FC = () => {
                   {t('filter_label_mrnti')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.mrnti}</span>
                 </label>
-                <select
+                <MultiSelect
                   id="mrnti"
-                  value={filters.mrnti}
-                  onChange={(e) => handleFilterChange('mrnti', e.target.value as MRNTIType)}
-                >
-                  <option value="all">{t('filter_option_all_codes')}</option>
-                  {allMrntiCodes.map((mrntiOption) => (
-                    <option key={mrntiOption} value={mrntiOption}>
-                      {mrntiOption === '11.00.00'
+                  className="employees-multi-trigger"
+                  values={toMultiValues(filters.mrnti)}
+                  onChange={(values) => handleFilterChange('mrnti', fromMultiValues(values))}
+                  allLabel={t('filter_option_all_codes')}
+                  options={allMrntiCodes.map((mrntiOption) => ({
+                    value: mrntiOption,
+                    label:
+                      (mrntiOption === '11.00.00'
                         ? `${mrntiOption} — ${t('mrnti_11_desc')}`
                         : mrntiOption === '27.00.00'
                           ? `${mrntiOption} — ${t('mrnti_27_desc')}`
                           : mrntiOption === '55.00.00'
                             ? `${mrntiOption} — ${t('mrnti_55_desc')}`
-                            : mrntiOption}
-                      {mrntiCountByValue.get(mrntiOption) !== undefined ? ` (${mrntiCountByValue.get(mrntiOption)})` : ''}
-                    </option>
-                  ))}
-                </select>
+                            : mrntiOption) +
+                      (mrntiCountByValue.get(mrntiOption) !== undefined ? ` (${mrntiCountByValue.get(mrntiOption)})` : ''),
+                  }))}
+                />
               </div>
             </div>
           </div>

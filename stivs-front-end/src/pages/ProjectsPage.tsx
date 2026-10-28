@@ -13,6 +13,8 @@ import { useAccess } from '../context/AccessContext';
 import { ApiError } from '../api/client';
 import Pagination from '../components/Pagination/Pagination';
 import YearRangeFilter from '../components/YearRangeFilter/YearRangeFilter';
+import MultiSelect from '../components/MultiSelect/MultiSelect';
+import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import DualScroll from '../components/DualScroll/DualScroll';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import { translatePriority, translateProjectTitle } from '../utils/dataTranslations';
@@ -177,6 +179,7 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
 	);
 };
 
+// Priority, contest, applicant and MRNTI are multi-select: their values are joined by "||".
 interface FilterState {
 	search: string;
 	startYear: number;
@@ -908,17 +911,16 @@ const ProjectsPage: React.FC = () => {
 									{t('projects_label_priority')}
 									<span className="projects-filter-badge">доступно {projectAvailableCounts.priority}</span>
 								</label>
-								<select
+								<MultiSelect
 									id="filter-priority"
-									value={filters.priority}
-									onChange={(event) => handleFilterChange('priority', event.target.value)}
-								>
-									{priorityOptions.map((priority) => (
-										<option key={priority} value={priority}>
-											{priority === 'all' ? t('projects_option_all_priorities') : translatePriority(priority, i18n.language)}
-										</option>
-									))}
-								</select>
+									className="projects-select-trigger"
+									values={toMultiValues(filters.priority)}
+									onChange={(values) => handleFilterChange('priority', fromMultiValues(values))}
+									allLabel={t('projects_option_all_priorities')}
+									options={priorityOptions
+										.filter((priority) => priority !== 'all')
+										.map((priority) => ({ value: priority, label: translatePriority(priority, i18n.language) }))}
+								/>
 							</div>
 
 							<div className="projects-filter-item">
@@ -926,17 +928,16 @@ const ProjectsPage: React.FC = () => {
 									{t('projects_label_contest')}
 									<span className="projects-filter-badge">доступно {projectAvailableCounts.contest}</span>
 								</label>
-								<select
+								<MultiSelect
 									id="filter-contest"
-									value={filters.contest}
-									onChange={(event) => handleFilterChange('contest', event.target.value)}
-								>
-									{contestOptions.map((option) => (
-										<option key={option} value={option}>
-											{option === 'all' ? t('projects_option_all_contests') : option}
-										</option>
-									))}
-								</select>
+									className="projects-select-trigger"
+									values={toMultiValues(filters.contest)}
+									onChange={(values) => handleFilterChange('contest', fromMultiValues(values))}
+									allLabel={t('projects_option_all_contests')}
+									options={contestOptions
+										.filter((option) => option !== 'all')
+										.map((option) => ({ value: option, label: option }))}
+								/>
 							</div>
 
 							<div className="projects-filter-item">
@@ -944,18 +945,14 @@ const ProjectsPage: React.FC = () => {
 									{t('projects_label_applicant')}
 									<span className="projects-filter-badge">доступно {projectAvailableCounts.applicant}</span>
 								</label>
-								<SearchableSelect
+								<MultiSelect
 									id="filter-applicant"
-									label={t('projects_label_applicant')}
-									placeholder={t('projects_placeholder_applicant')}
-									options={dropdownOptions.applicant}
-									value={filters.applicant}
-									isOpen={openDropdown === 'applicant'}
-									searchValue={dropdownSearch.applicant}
-									onToggle={() => handleDropdownToggle('applicant')}
-									onSelect={(value) => handleDropdownSelect('applicant', value)}
-									onSearchChange={(value) => handleDropdownSearchChange('applicant', value)}
-									setRef={(node) => setDropdownRef('applicant', node)}
+									className="projects-select-trigger"
+									values={toMultiValues(filters.applicant)}
+									onChange={(values) => handleFilterChange('applicant', fromMultiValues(values))}
+									allLabel={t('projects_filter_applicant')}
+									options={dropdownOptions.applicant.filter((option) => option.value !== 'all')}
+									searchable
 								/>
 							</div>
 
@@ -984,18 +981,14 @@ const ProjectsPage: React.FC = () => {
 									{t('projects_label_mrnti')}
 									<span className="projects-filter-badge">доступно {projectAvailableCounts.mrnti}</span>
 								</label>
-								<SearchableSelect
+								<MultiSelect
 									id="filter-mrnti"
-									label={t('projects_label_mrnti')}
-									placeholder={t('projects_placeholder_mrnti')}
-									options={dropdownOptions.mrnti}
-									value={filters.mrnti}
-									isOpen={openDropdown === 'mrnti'}
-									searchValue={dropdownSearch.mrnti}
-									onToggle={() => handleDropdownToggle('mrnti')}
-									onSelect={(value) => handleDropdownSelect('mrnti', value)}
-									onSearchChange={(value) => handleDropdownSearchChange('mrnti', value)}
-									setRef={(node) => setDropdownRef('mrnti', node)}
+									className="projects-select-trigger"
+									values={toMultiValues(filters.mrnti)}
+									onChange={(values) => handleFilterChange('mrnti', fromMultiValues(values))}
+									allLabel={t('projects_filter_mrnti')}
+									options={dropdownOptions.mrnti.filter((option) => option.value !== 'all')}
+									searchable
 								/>
 							</div>
 

@@ -34,6 +34,7 @@ export const buildDashboardRoutes = (dashboardService: DashboardService): Router
         region,
         startYear: Number.isFinite(startYearRaw) ? startYearRaw : undefined,
         endYear: Number.isFinite(endYearRaw) ? endYearRaw : undefined,
+        periods: req.query.periods?.toString(),
         priority,
         organization
       });

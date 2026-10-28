@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
+import { splitMultiValue } from "../../../shared/filters/multiValue";
 import {
   FilterOptionCountString,
   ProjectFilterMeta,
@@ -42,6 +43,12 @@ const normalizeRegion = (value: string): string =>
     .replace(/(^|\s)(город|г|область|обл|обл\.|обл)(\s|$)/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+// Selected values of a multi-select filter, or undefined when it doesn't filter.
+const toMultiFilter = (value?: string): string[] | undefined => {
+  const values = splitMultiValue(value).filter((item) => !isNoFilterValue(item));
+  return values.length > 0 ? values : undefined;
+};
 
 const matchesRegion = (itemRegion: string, filterRegion: string): boolean => {
   const left = normalizeRegion(itemRegion);
@@ -566,11 +573,12 @@ export class PostgresProjectRepository implements ProjectRepository {
       const statusFilter = isNoFilterValue(filters.status) ? undefined : filters.status;
       const regionFilter = isNoFilterValue(filters.region) ? undefined : filters.region;
       const financingTypeFilter = isNoFilterValue(filters.financingType) ? undefined : filters.financingType;
-      const priorityFilter = isNoFilterValue(filters.priority) ? undefined : filters.priority;
-      const applicantFilter = isNoFilterValue(filters.applicant) ? undefined : filters.applicant;
-      const contestFilter = isNoFilterValue(filters.contest) ? undefined : filters.contest;
+      // Multi-select filters: several values joined by "||", any of them matches.
+      const priorityFilter = toMultiFilter(filters.priority);
+      const applicantFilter = toMultiFilter(filters.applicant);
+      const contestFilter = toMultiFilter(filters.contest);
       const customerFilter = isNoFilterValue(filters.customer) ? undefined : filters.customer;
-      const mrntiFilter = isNoFilterValue(filters.mrnti) ? undefined : filters.mrnti;
+      const mrntiFilter = toMultiFilter(filters.mrnti);
       const qFilter = isNoFilterValue(filters.q) ? undefined : filters.q;
 
       if (irnFilter && !isSame(project.id, irnFilter)) {
@@ -594,13 +602,13 @@ export class PostgresProjectRepository implements ProjectRepository {
       }
       // Options are exact values, so match exactly: a substring match would also pick up
       // longer priorities like "«Интеллектуальный потенциал страны» по направлению науки …".
-      if (priorityFilter && !isSame(firstNonEmpty([project.priority, project.tags[0]]), priorityFilter)) {
+      if (priorityFilter && !priorityFilter.some((value) => isSame(firstNonEmpty([project.priority, project.tags[0]]), value))) {
         return false;
       }
-      if (applicantFilter && !isSame(project.lead, applicantFilter)) {
+      if (applicantFilter && !applicantFilter.some((value) => isSame(project.lead, value))) {
         return false;
       }
-      if (contestFilter && !isSame(project.contest ?? "", contestFilter)) {
+      if (contestFilter && !contestFilter.some((value) => isSame(project.contest ?? "", value))) {
         return false;
       }
       if (customerFilter && !isSame(project.customer ?? "", customerFilter)) {
@@ -608,8 +616,10 @@ export class PostgresProjectRepository implements ProjectRepository {
       }
       if (mrntiFilter) {
         // Options are sections ("31 — Химия"); match on the section code.
-        const section = mrntiFilter.match(/^\d{2}/)?.[0];
-        const matches = section ? toMrntiSectionCode(project.mrnti) === section : contains(project.mrnti ?? "", mrntiFilter);
+        const matches = mrntiFilter.some((value) => {
+          const section = value.match(/^\d{2}/)?.[0];
+          return section ? toMrntiSectionCode(project.mrnti) === section : contains(project.mrnti ?? "", value);
+        });
         if (!matches) {
           return false;
         }

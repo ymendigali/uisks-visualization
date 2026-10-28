@@ -9,6 +9,7 @@ import {
   PublicationRepository
 } from "../../ports/CatalogRepositories";
 import { PaginatedResult } from "../../ports/Pagination";
+import { splitMultiValue } from "../../../shared/filters/multiValue";
 
 export type PublicationAnalyticsFilters = {
   region?: string;
@@ -83,9 +84,14 @@ const normalizeRegion = (value: string): string =>
     .trim();
 
 // Filter values are exact option values from /analytics-filters, except MRNTI,
-// which also accepts a code prefix (e.g. "31" or "31.25").
+// which also accepts a code prefix (e.g. "31" or "31.25"). Multi-select filters send several
+// values joined by "||"; any of them matches.
 const matchesFilters = (item: ProjectResult, filters: PublicationAnalyticsFilters): boolean => {
-  const exact = (actual: string, expected?: string) => isNoFilterValue(expected) || normalize(actual) === normalize(expected);
+  const selected = (expected?: string) => splitMultiValue(expected).filter((value) => !isNoFilterValue(value));
+  const exact = (actual: string, expected?: string) => {
+    const values = selected(expected);
+    return values.length === 0 || values.some((value) => normalize(actual) === normalize(value));
+  };
 
   if (!isNoFilterValue(filters.region) && normalizeRegion(item.region) !== normalizeRegion(filters.region ?? "")) {
     return false;
@@ -101,7 +107,8 @@ const matchesFilters = (item: ProjectResult, filters: PublicationAnalyticsFilter
   ) {
     return false;
   }
-  if (!isNoFilterValue(filters.mrnti) && !normalize(item.mrnti).startsWith(normalize(filters.mrnti))) {
+  const mrntiValues = selected(filters.mrnti);
+  if (mrntiValues.length > 0 && !mrntiValues.some((value) => normalize(item.mrnti).startsWith(normalize(value)))) {
     return false;
   }
   if (filters.yearFrom !== undefined || filters.yearTo !== undefined) {

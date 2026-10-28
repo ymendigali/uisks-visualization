@@ -25,6 +25,8 @@ import { usePublicationsAnalytics } from '../hooks/usePublicationsAnalytics';
 import { translatePriority } from '../utils/dataTranslations';
 import PageLoader from '../components/PageLoader/PageLoader';
 import DownloadableChart from '../components/Access/DownloadableChart';
+import MultiSelect from '../components/MultiSelect/MultiSelect';
+import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 
 ChartJS.register(
   CategoryScale,
@@ -128,6 +130,32 @@ const filterSelect = (
       ))}
     </select>
   </label>
+);
+
+// Multi-select filter; the value is the selection joined by "||" ('all' when empty).
+// A div, not a wrapping <label>: clicks inside the open list must not re-toggle the trigger.
+const filterMultiSelect = (
+  id: string,
+  label: string,
+  value: string,
+  allLabel: string,
+  options: Array<{ value: string; label: string }>,
+  onChange: (next: string) => void,
+) => (
+  <div className="publications-filter-item" key={id}>
+    <span>
+      <label htmlFor={id}>{label}</label>
+      <small className="publications-filter-badge">доступно {options.length}</small>
+    </span>
+    <MultiSelect
+      id={id}
+      className="publications-multi-trigger"
+      values={toMultiValues(value)}
+      onChange={(values) => onChange(fromMultiValues(values))}
+      allLabel={allLabel}
+      options={options}
+    />
+  </div>
 );
 
 const PublicationsPage: React.FC = () => {
@@ -534,29 +562,29 @@ const PublicationsPage: React.FC = () => {
               (value) => handleSelectChange('financingType', value),
               financingTypeOptions.length,
             )}
-            {filterSelect(
+            {filterMultiSelect(
               'filter-priority',
               t('pub_filter_priority_direction'),
               filters.priority,
-              [{ value: 'all', label: t('pub_priority_all') }, ...priorityOptions],
+              t('pub_priority_all'),
+              priorityOptions,
               (value) => handleSelectChange('priority', value),
-              priorityOptions.length,
             )}
-            {filterSelect(
+            {filterMultiSelect(
               'filter-contest',
               t('pub_filter_contest_name'),
               filters.contest,
-              [{ value: 'all', label: t('pub_contests_all') }, ...contestOptions],
+              t('pub_contests_all'),
+              contestOptions,
               (value) => handleSelectChange('contest', value),
-              contestOptions.length,
             )}
-            {filterSelect(
+            {filterMultiSelect(
               'filter-applicant',
               t('pub_filter_applicant'),
               filters.applicant,
-              [{ value: 'all', label: t('pub_applicants_all') }, ...applicantOptions],
+              t('pub_applicants_all'),
+              applicantOptions,
               (value) => handleSelectChange('applicant', value),
-              applicantOptions.length,
             )}
             {filterSelect(
               'filter-customer',
@@ -566,13 +594,13 @@ const PublicationsPage: React.FC = () => {
               (value) => handleSelectChange('customer', value),
               customerOptions.length,
             )}
-            {filterSelect(
+            {filterMultiSelect(
               'filter-mrnti',
               t('pub_filter_mrnti'),
               filters.mrnti,
-              [{ value: 'all', label: t('fin_all_types') }, ...mrntiOptions],
+              t('fin_all_types'),
+              mrntiOptions,
               (value) => handleSelectChange('mrnti', value),
-              mrntiOptions.length,
             )}
             {filterSelect(
               'filter-status',

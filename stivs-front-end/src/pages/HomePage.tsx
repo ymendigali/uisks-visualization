@@ -12,6 +12,8 @@ import { ApiError } from '../api/client';
 import { dashboardApi, mapRegionToId } from '../api/services';
 import type { DashboardFilterOptions, DashboardRegionSummary, DashboardSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
+import MultiSelect from '../components/MultiSelect/MultiSelect';
+import { joinMultiValue } from '../utils/multiValue';
 import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
 import { translatePriority } from '../utils/dataTranslations';
@@ -50,9 +52,10 @@ const HomePage: React.FC = () => {
   const [isDashboardLoading, setIsDashboardLoading] = useState(true);
   const [isFiltersLoading, setIsFiltersLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>('');
-  const [selectedPriority, setSelectedPriority] = useState<string>('');
-  const [selectedOrganization, setSelectedOrganization] = useState<string>('');
+  // Multi-select filters: an empty list means "all".
+  const [selectedPeriods, setSelectedPeriods] = useState<string[]>([]);
+  const [selectedPriorities, setSelectedPriorities] = useState<string[]>([]);
+  const [selectedOrganizations, setSelectedOrganizations] = useState<string[]>([]);
   const [regionBreakdown, setRegionBreakdown] = useState<DashboardRegionSummary[]>([]);
   const [heatMetric, setHeatMetric] = useState<HeatMetric>('projects');
 
@@ -72,43 +75,22 @@ const HomePage: React.FC = () => {
     void loadDashboardFilters();
   }, []);
 
-  const normalizedNoFilterValues = useMemo(() => {
-    const normalizeFilterValue = (value: string) => value.trim().toLowerCase();
-
-    return new Set([
-      '',
-      normalizeFilterValue(t('filter_select_direction')),
-      normalizeFilterValue(t('filter_select_organization')),
-      normalizeFilterValue('Все направления'),
-      normalizeFilterValue('Выбор организации'),
-      normalizeFilterValue('All directions'),
-      normalizeFilterValue('Choose organization'),
-    ]);
-  }, [t]);
-
-  const normalizeDashboardFilterValue = (value: string) => value.trim().toLowerCase();
-
-  const asDashboardFilterParam = (value: string): string | undefined => {
-    if (!value) {
-      return undefined;
-    }
-
-    return normalizedNoFilterValues.has(normalizeDashboardFilterValue(value)) ? undefined : value;
-  };
+  // Query shared by the summary and the per-region breakdown (which always spans all regions).
+  const filterQuery = useMemo(
+    () => ({
+      priority: joinMultiValue(selectedPriorities),
+      organization: joinMultiValue(selectedOrganizations),
+      periods: joinMultiValue(selectedPeriods),
+    }),
+    [selectedOrganizations, selectedPeriods, selectedPriorities],
+  );
 
   useEffect(() => {
     const loadDashboardSummary = async () => {
       setIsDashboardLoading(true);
       setDashboardError(null);
       try {
-        const [periodStart, periodEnd] = selectedPeriod ? selectedPeriod.split('-').map(Number) : [];
-        const summary = await dashboardApi.summary({
-          priority: asDashboardFilterParam(selectedPriority),
-          organization: asDashboardFilterParam(selectedOrganization),
-          region: selectedRegion?.name ?? 'all',
-          startYear: Number.isFinite(periodStart) ? periodStart : undefined,
-          endYear: Number.isFinite(periodEnd) ? periodEnd : undefined,
-        });
+        const summary = await dashboardApi.summary({ ...filterQuery, region: selectedRegion?.name ?? 'all' });
         setDashboardSummary(summary);
       } catch (error) {
         const message = error instanceof ApiError ? error.message : 'Не удалось загрузить сводку главной страницы.';
@@ -120,19 +102,12 @@ const HomePage: React.FC = () => {
     };
 
     void loadDashboardSummary();
-  }, [selectedOrganization, selectedPriority, selectedRegion?.name, selectedPeriod]);
+  }, [filterQuery, selectedRegion?.name]);
 
   useEffect(() => {
     const loadRegionBreakdown = async () => {
       try {
-        const [periodStart, periodEnd] = selectedPeriod ? selectedPeriod.split('-').map(Number) : [];
-        const summary = await dashboardApi.summary({
-          priority: asDashboardFilterParam(selectedPriority),
-          organization: asDashboardFilterParam(selectedOrganization),
-          region: 'all',
-          startYear: Number.isFinite(periodStart) ? periodStart : undefined,
-          endYear: Number.isFinite(periodEnd) ? periodEnd : undefined,
-        });
+        const summary = await dashboardApi.summary({ ...filterQuery, region: 'all' });
         setRegionBreakdown(summary.byRegion);
       } catch {
         setRegionBreakdown([]);
@@ -140,7 +115,7 @@ const HomePage: React.FC = () => {
     };
 
     void loadRegionBreakdown();
-  }, [selectedOrganization, selectedPriority, selectedPeriod]);
+  }, [filterQuery]);
 
   // Value of the selected indicator per map region (all regions, other filters applied).
   // Several backend spellings can map to one region, so values are summed.
@@ -313,17 +288,14 @@ const HomePage: React.FC = () => {
     setSelectedRegionId(event.target.value as RegionId);
   };
 
-  const handlePeriodChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedPeriod(event.target.value);
-  };
-
-  const handlePriorityChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedPriority(event.target.value);
-  };
-
-  const handleOrganizationChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setSelectedOrganization(event.target.value);
-  };
+  const priorityOptions = useMemo(
+    () =>
+      dashboardFilters.priority.map((option) => ({
+        value: option.value,
+        label: translatePriority(option.value, i18n.language) || option.label,
+      })),
+    [dashboardFilters.priority, i18n.language],
+  );
 
   const heatMetricLabels: Record<HeatMetric, string> = {
     projects: t('projects_page_title'),
@@ -372,58 +344,43 @@ const HomePage: React.FC = () => {
 
             <div className="home-filter-group">
               <label htmlFor="home-filter-organization">{t('filter_select_organization')}</label>
-              <select
+              <MultiSelect
                 id="home-filter-organization"
                 className="home-filter-select"
-                value={selectedOrganization}
-                onChange={handleOrganizationChange}
+                values={selectedOrganizations}
+                onChange={setSelectedOrganizations}
+                options={dashboardFilters.applicant}
+                allLabel={t('filter_select_organization')}
                 disabled={isFiltersLoading}
-              >
-                <option value="">{t('filter_select_organization')}</option>
-                {dashboardFilters.applicant.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className="home-filter-group">
               <label htmlFor="home-filter-priority" title={t('filter_select_priority')}>
                 {t('filter_select_priority')}
               </label>
-              <select
+              <MultiSelect
                 id="home-filter-priority"
                 className="home-filter-select"
-                value={selectedPriority}
-                onChange={handlePriorityChange}
+                values={selectedPriorities}
+                onChange={setSelectedPriorities}
+                options={priorityOptions}
+                allLabel={t('filter_all_priorities')}
                 disabled={isFiltersLoading}
-              >
-                <option value="">{t('filter_all_priorities')}</option>
-                {dashboardFilters.priority.map((option) => (
-                  <option key={`priority-${option.value}`} value={option.value}>
-                    {translatePriority(option.value, i18n.language) || option.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className="home-filter-group">
               <label htmlFor="home-filter-year">{t('filter_year_range')}</label>
-              <select
+              <MultiSelect
                 id="home-filter-year"
                 className="home-filter-select"
-                value={selectedPeriod}
-                onChange={handlePeriodChange}
+                values={selectedPeriods}
+                onChange={setSelectedPeriods}
+                options={dashboardFilters.period}
+                allLabel={t('filter_all_periods')}
                 disabled={isFiltersLoading}
-              >
-                <option value="">{t('filter_all_periods')}</option>
-                {dashboardFilters.period.map((option) => (
-                  <option key={`period-${option.value}`} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </section>
 

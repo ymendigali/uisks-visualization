@@ -310,7 +310,7 @@
     color: #475569;
 }
 
-.publications-filter-item span {
+.publications-filter-item > span {
     font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -331,7 +331,8 @@
     font-weight: 700;
 }
 
-.publications-filter-item select {
+.publications-filter-item select,
+.publications-filter-item .publications-multi-trigger {
     border: none;
     background: #f1f5f9;
     padding: 0.75rem 0.9rem;

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { CATALOG_CACHE_TTL_MS, TtlCache } from "../../../shared/cache/ttlCache";
+import { splitMultiValue } from "../../../shared/filters/multiValue";
 import {
   EmployeeFilterMeta,
   EmployeeFilterOptions,
@@ -368,7 +369,12 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       if (filters.department && !contains(employee.department, filters.department)) {
         return false;
       }
-      if (filters.affiliateType && !contains(toStringValue(employee.metrics["affiliateType"]), filters.affiliateType)) {
+      // Affiliation and MRNTI are multi-select: several values joined by "||", any of them matches.
+      const affiliateTypes = splitMultiValue(filters.affiliateType);
+      if (
+        affiliateTypes.length > 0 &&
+        !affiliateTypes.some((value) => contains(toStringValue(employee.metrics["affiliateType"]), value))
+      ) {
         return false;
       }
       if (filters.gender && !contains(toStringValue(employee.metrics["gender"]), filters.gender)) {
@@ -383,11 +389,14 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       if (filters.hIndexGroup && !isSame(toStringValue(employee.metrics["hIndexGroup"]), filters.hIndexGroup)) {
         return false;
       }
-      if (filters.mrnti) {
+      const mrntiValues = splitMultiValue(filters.mrnti);
+      if (mrntiValues.length > 0) {
         // Options are top-level sections ("31 — Химия"); match on the code's first segment.
-        const section = filters.mrnti.match(/^\d+/)?.[0];
         const code = toStringValue(employee.metrics["mrnti"]);
-        const matches = section ? code.split(".")[0] === section : contains(code, filters.mrnti);
+        const matches = mrntiValues.some((value) => {
+          const section = value.match(/^\d+/)?.[0];
+          return section ? code.split(".")[0] === section : contains(code, value);
+        });
         if (!matches) {
           return false;
         }
