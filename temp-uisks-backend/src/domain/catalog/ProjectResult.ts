@@ -11,6 +11,8 @@ export interface ProjectResult {
   endYear: number | null;
   contest: string;
   priority: string;
+  // Abbreviation from the export ("НоЖЗ"), empty when the source has none.
+  priorityShort: string;
   domesticPublications: number;
   foreignPublications: number;
   wosPublications: number;

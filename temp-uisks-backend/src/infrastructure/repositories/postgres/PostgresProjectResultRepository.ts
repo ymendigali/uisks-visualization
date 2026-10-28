@@ -6,6 +6,7 @@ import { ProjectResult } from "../../../domain/catalog/ProjectResult";
 type ProjectResultRow = {
   irn: string;
   financing_type: string | null;
+  priority_short: string | null;
   applicant: string | null;
   customer: string | null;
   region: string | null;
@@ -72,7 +73,8 @@ export class PostgresProjectResultRepository implements ProjectResultRepository 
       SELECT
         irn, financing_type, applicant, customer, region, period, start_year, end_year, contest, priority,
         domestic_publications, foreign_publications, wos_publications, scopus_publications, patents, implementations,
-        classifier_l1, classifier_l2, classifier_l3, mrnti, status
+        classifier_l1, classifier_l2, classifier_l3, mrnti, status,
+        excel_data->>'Приоритетное направление (Сокращенный)' AS priority_short
       FROM ${this.qualifiedTable}
       ORDER BY irn
     `);
@@ -88,6 +90,7 @@ export class PostgresProjectResultRepository implements ProjectResultRepository 
       endYear: row.end_year,
       contest: toText(row.contest),
       priority: toText(row.priority),
+      priorityShort: toText(row.priority_short),
       domesticPublications: toNumber(row.domestic_publications),
       foreignPublications: toNumber(row.foreign_publications),
       wosPublications: toNumber(row.wos_publications),

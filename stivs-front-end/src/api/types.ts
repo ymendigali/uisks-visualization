@@ -381,6 +381,13 @@ export interface PublicationsTimeseriesItem {
   implementations: number;
 }
 
+// Results per year and priority for the heat map (figures spread across project years).
+export interface PublicationsHeatmap {
+  years: number[];
+  priorities: Array<{ priority: string; short: string }>;
+  cells: Array<{ year: number; priority: string; publications: number; patents: number; implementations: number }>;
+}
+
 export interface PublicationsDistributions {
   scopusWos: { scopus: number; wos: number };
   priorities: Array<{ priority: string; value: number }>;

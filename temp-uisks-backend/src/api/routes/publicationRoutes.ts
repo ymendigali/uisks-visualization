@@ -50,6 +50,14 @@ export const buildPublicationRoutes = (
   );
 
   router.get(
+    "/heatmap",
+    asyncHandler(async (req, res) => {
+      const heatmap = await publicationService.getHeatmap(readAnalyticsFilters(req.query as Record<string, unknown>));
+      res.status(200).json(heatmap);
+    })
+  );
+
+  router.get(
     "/distributions",
     asyncHandler(async (req, res) => {
       const distributions = await publicationService.getDistributions(

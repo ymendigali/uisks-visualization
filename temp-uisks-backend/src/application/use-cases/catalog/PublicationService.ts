@@ -47,6 +47,14 @@ export type PublicationsTimeseriesItem = {
   implementations: number;
 };
 
+// Results per year and priority for the heat map; the figures are spread across project years
+// the same way as in the timeseries.
+export type PublicationsHeatmap = {
+  years: number[];
+  priorities: Array<{ priority: string; short: string }>;
+  cells: Array<{ year: number; priority: string; publications: number; patents: number; implementations: number }>;
+};
+
 export type PublicationsDistributions = {
   scopusWos: { scopus: number; wos: number };
   priorities: Array<{ priority: string; value: number }>;
@@ -239,6 +247,50 @@ export class PublicationService {
           patents: round2(value.patents),
           implementations: round2(value.implementations)
         }))
+    };
+  }
+
+  async getHeatmap(filters: PublicationAnalyticsFilters): Promise<PublicationsHeatmap> {
+    const items = await this.getAnalyticsItems(filters);
+    const cells = new Map<string, { year: number; priority: string; publications: number; patents: number; implementations: number }>();
+    const shortNames = new Map<string, string>();
+    const years = new Set<number>();
+
+    for (const item of items) {
+      if (item.startYear === null || item.endYear === null || !item.priority) {
+        continue;
+      }
+      if (item.priorityShort && !shortNames.has(item.priority)) {
+        shortNames.set(item.priority, item.priorityShort);
+      }
+      const span = Math.max(item.endYear - item.startYear + 1, 1);
+      for (let year = item.startYear; year <= item.endYear; year += 1) {
+        if ((filters.yearFrom !== undefined && year < filters.yearFrom) || (filters.yearTo !== undefined && year > filters.yearTo)) {
+          continue;
+        }
+        years.add(year);
+        const key = `${year}|${item.priority}`;
+        const cell = cells.get(key) ?? { year, priority: item.priority, publications: 0, patents: 0, implementations: 0 };
+        cell.publications += (item.domesticPublications + item.foreignPublications) / span;
+        cell.patents += item.patents / span;
+        cell.implementations += item.implementations / span;
+        cells.set(key, cell);
+      }
+    }
+
+    const priorities = Array.from(new Set(Array.from(cells.values()).map((cell) => cell.priority)))
+      .sort((a, b) => a.localeCompare(b, "ru"))
+      .map((priority) => ({ priority, short: shortNames.get(priority) ?? "" }));
+
+    return {
+      years: Array.from(years).sort((a, b) => a - b),
+      priorities,
+      cells: Array.from(cells.values()).map((cell) => ({
+        ...cell,
+        publications: round2(cell.publications),
+        patents: round2(cell.patents),
+        implementations: round2(cell.implementations)
+      }))
     };
   }
 

@@ -4,6 +4,7 @@ import type {
   PublicationsAnalyticsFilterOptions,
   PublicationsAnalyticsQuery,
   PublicationsDistributions,
+  PublicationsHeatmap,
   PublicationsSummary,
   PublicationsTimeseriesItem,
 } from '../api/types';
@@ -12,6 +13,7 @@ interface PublicationsAnalyticsData {
   summary: PublicationsSummary;
   timeseries: PublicationsTimeseriesItem[];
   distributions: PublicationsDistributions;
+  heatmap: PublicationsHeatmap;
 }
 
 export const usePublicationsAnalytics = (query: PublicationsAnalyticsQuery) => {
@@ -46,9 +48,10 @@ export const usePublicationsAnalytics = (query: PublicationsAnalyticsQuery) => {
       publicationsApi.summary(parsedQuery, controller.signal),
       publicationsApi.timeseries(parsedQuery, controller.signal),
       publicationsApi.distributions(parsedQuery, controller.signal),
+      publicationsApi.heatmap(parsedQuery, controller.signal),
     ])
-      .then(([summary, timeseries, distributions]) => {
-        setData({ summary, timeseries: timeseries.items, distributions });
+      .then(([summary, timeseries, distributions, heatmap]) => {
+        setData({ summary, timeseries: timeseries.items, distributions, heatmap });
         setLoadError(null);
         setHasLoaded(true);
         setIsLoading(false);

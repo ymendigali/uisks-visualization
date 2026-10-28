@@ -23,6 +23,7 @@ import type {
   PublicationsAnalyticsFilterOptions,
   PublicationsAnalyticsQuery,
   PublicationsDistributions,
+  PublicationsHeatmap,
   PublicationsSummary,
   PublicationsTimeseriesItem,
   UserRole,
@@ -370,6 +371,10 @@ export const publicationsApi = {
       withQuery('/api/publications/timeseries', { ...query }),
       { signal },
     );
+  },
+
+  heatmap(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {
+    return apiRequest<PublicationsHeatmap>(withQuery('/api/publications/heatmap', { ...query }), { signal });
   },
 
   distributions(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {
