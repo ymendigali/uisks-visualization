@@ -25,6 +25,8 @@ import { translatePriority } from '../utils/dataTranslations';
 import type { FinanceFilterMeta, FinanceFilterOptions, FinanceSummary } from '../api/types';
 import PageLoader from '../components/PageLoader/PageLoader';
 import DownloadableChart from '../components/Access/DownloadableChart';
+import ChartDownloadButton from '../components/Access/ChartDownloadButton';
+import { renderTableImage } from '../utils/tableImage';
 import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import { joinMultiValue } from '../utils/multiValue';
@@ -62,7 +64,6 @@ interface FilterState {
 }
 
 interface ChartFilterState {
-  cofinancing: CofinancingType[];
   expenses: ExpenseCategory[];
   financingTypes: FinancingType[];
 }
@@ -124,8 +125,6 @@ const getFinancesOptions = (t: (key: string) => string) => ({
   ],
 });
 
-const COFINANCING_DEFAULTS: CofinancingType[] = ['contract', 'actual'];
-
 const EXPENSE_DEFAULTS: ExpenseCategory[] = ['salary', 'travel', 'support', 'materials', 'rent', 'other'];
 
 const FINANCING_TYPE_DEFAULTS: FinancingType[] = [
@@ -137,7 +136,6 @@ const FINANCING_TYPE_DEFAULTS: FinancingType[] = [
 const FINANCES_PERIOD_RANGE = { min: 2020, max: 2040 } as const;
 
 const DEFAULT_CHART_FILTERS: ChartFilterState = {
-  cofinancing: [...COFINANCING_DEFAULTS],
   expenses: [...EXPENSE_DEFAULTS],
   financingTypes: [...FINANCING_TYPE_DEFAULTS],
 };
@@ -147,6 +145,11 @@ const COFINANCING_YEAR_LABELS = ['2020', '2021', '2022', '2023', '2024'];
 const EXPENSE_ACTIVE_COLORS = ['#2563eb', '#0ea5e9', '#14b8a6', '#f97316', '#f59e0b', '#a855f7'];
 
 const FINANCING_TYPE_COLORS = ['#1d4ed8', '#7c3aed', '#0ea5e9'];
+
+// Doughnut highlight: the active slice moves out, the others fade (hex alpha suffix).
+const SLICE_ACTIVE_OFFSET = 12;
+const toSliceColor = (color: string, activeKey: string | null, key: string): string =>
+  activeKey !== null && activeKey !== key ? `${color}40` : color;
 
 // Filters whose dropdowns are cross-linked: each one only offers values that still have data
 // under the other selections, and a selection that loses all data is reset to 'all'.
@@ -352,7 +355,6 @@ const FinancesPage: React.FC = () => {
   const APPLICANT_OPTIONS = facetedOptions.applicant;
   const CUSTOMER_OPTIONS = facetedOptions.customer;
   const STATUS_OPTIONS = facetedOptions.status;
-  const COFINANCING_OPTIONS = financesOptions.cofinancing;
   const EXPENSE_OPTIONS = financesOptions.expense;
 
   const periodRange = useMemo(
@@ -560,12 +562,14 @@ const FinancesPage: React.FC = () => {
   }, [selectedRegion, apiSummary]);
 
   const [chartFilters, setChartFilters] = useState<ChartFilterState>({
-    cofinancing: [],
     expenses: [],
     financingTypes: [],
   });
   const [isExpenseDrawerOpen, setExpenseDrawerOpen] = useState(false);
   const [isFinancingDrawerOpen, setFinancingDrawerOpen] = useState(false);
+  // Slice under the cursor (on the chart or its list row), highlighted in both.
+  const [activeExpenseKey, setActiveExpenseKey] = useState<string | null>(null);
+  const [activeFinancingKey, setActiveFinancingKey] = useState<string | null>(null);
 
   const handleChartFilterAdd = useCallback(<K extends keyof ChartFilterState>(key: K, value: ChartFilterState[K][number]) => {
     setChartFilters((prev) => {
@@ -594,11 +598,6 @@ const FinancesPage: React.FC = () => {
 
   const adjustedMetrics = metrics;
 
-  const selectedCofinancingFilters = chartFilters.cofinancing;
-  const activeCofinancingFilters = selectedCofinancingFilters.length
-    ? selectedCofinancingFilters
-    : DEFAULT_CHART_FILTERS.cofinancing;
-
   const cofinancingChartData = useMemo(() => {
     const base = Math.max(adjustedMetrics.finances.total * 0.18, 1);
     const contractMultipliers = [0.72, 0.78, 0.86, 0.93, 1];
@@ -612,36 +611,31 @@ const FinancesPage: React.FC = () => {
       return Number((value * drift * factModifier).toFixed(1));
     });
 
-    const datasets = activeCofinancingFilters.map((filter) =>
-      filter === 'contract'
-        ? {
-            label: t('finances_cofinancing_contract'),
-            data: contractData,
-            backgroundColor: '#cbd5f5',
-            borderRadius: 12,
-            barThickness: 18,
-            borderSkipped: false,
-          }
-        : {
-            label: t('finances_cofinancing_actual'),
-            data: actualData,
-            backgroundColor: '#2563eb',
-            borderRadius: 12,
-            barThickness: 18,
-            borderSkipped: false,
-          },
-    );
+    // Both series are always shown (the indicator picker was removed).
+    const datasets = [
+      {
+        label: t('finances_cofinancing_contract'),
+        data: contractData,
+        backgroundColor: '#cbd5f5',
+        borderRadius: 12,
+        barThickness: 18,
+        borderSkipped: false,
+      },
+      {
+        label: t('finances_cofinancing_actual'),
+        data: actualData,
+        backgroundColor: '#2563eb',
+        borderRadius: 12,
+        barThickness: 18,
+        borderSkipped: false,
+      },
+    ];
 
     return {
       labels: COFINANCING_YEAR_LABELS,
       datasets,
     };
-  }, [activeCofinancingFilters, adjustedMetrics.finances.total, filters.cofinancing, t]);
-
-  const remainingCofinancingOptions = useMemo(
-    () => financesOptions.cofinancing.filter((option) => !selectedCofinancingFilters.includes(option.value as CofinancingType)),
-    [selectedCofinancingFilters, financesOptions],
-  );
+  }, [adjustedMetrics.finances.total, filters.cofinancing, t]);
 
   const cofinancingChartOptions = useMemo<ChartOptions<'bar'>>(
     () => ({
@@ -650,7 +644,7 @@ const FinancesPage: React.FC = () => {
       plugins: {
         legend: {
           position: 'top',
-          align: 'start',
+          align: 'center',
           labels: {
             color: '#0f172a',
             usePointStyle: true,
@@ -805,8 +799,10 @@ const FinancesPage: React.FC = () => {
           data: filteredExpenses.map((item: { key: ExpenseCategory; label: string; value: number; percentage: number; color: string }) => item.value),
           backgroundColor: filteredExpenses.map((item: { key: ExpenseCategory; label: string; value: number; percentage: number; color: string }) => {
             const colorIndex = financesOptions.expense.findIndex((option) => option.value === item.key);
-            return EXPENSE_ACTIVE_COLORS[colorIndex] ?? '#2563eb';
+            return toSliceColor(EXPENSE_ACTIVE_COLORS[colorIndex] ?? '#2563eb', activeExpenseKey, item.key);
           }),
+          offset: filteredExpenses.map((item) => (item.key === activeExpenseKey ? SLICE_ACTIVE_OFFSET : 0)),
+          hoverOffset: SLICE_ACTIVE_OFFSET,
           hoverBackgroundColor: filteredExpenses.map((item: { key: ExpenseCategory; label: string; value: number; percentage: number; color: string }) => {
             const colorIndex = financesOptions.expense.findIndex((option) => option.value === item.key);
             return EXPENSE_ACTIVE_COLORS[colorIndex] ?? '#1d4ed8';
@@ -815,7 +811,7 @@ const FinancesPage: React.FC = () => {
         },
       ],
     };
-  }, [filteredExpenses, financesOptions]);
+  }, [activeExpenseKey, filteredExpenses, financesOptions]);
 
   const remainingExpenseOptions = useMemo(
     () => financesOptions.expense.filter((option) => !selectedExpenseFilters.includes(option.value as ExpenseCategory)),
@@ -827,6 +823,10 @@ const FinancesPage: React.FC = () => {
       responsive: true,
       maintainAspectRatio: false,
       cutout: '70%',
+      layout: { padding: SLICE_ACTIVE_OFFSET },
+      onHover: (_event, elements) => {
+        setActiveExpenseKey(elements.length ? (filteredExpenses[elements[0].index]?.key ?? null) : null);
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -843,7 +843,7 @@ const FinancesPage: React.FC = () => {
         },
       },
     }),
-    [currencyUnitShort],
+    [currencyUnitShort, filteredExpenses],
   );
 
   const realFinancingTypeOptions = useMemo(
@@ -907,8 +907,10 @@ const FinancesPage: React.FC = () => {
           data: filteredFinancingTypes.map((item: { key: FinancingType; label: string; value: number; percentage: number; color: string }) => item.value),
           backgroundColor: filteredFinancingTypes.map((item: { key: FinancingType; label: string; value: number; percentage: number; color: string }) => {
             const colorIndex = financesOptions.financingType.findIndex((option) => option.value === item.key);
-            return FINANCING_TYPE_COLORS[colorIndex] ?? '#2563eb';
+            return toSliceColor(FINANCING_TYPE_COLORS[colorIndex] ?? '#2563eb', activeFinancingKey, item.key);
           }),
+          offset: filteredFinancingTypes.map((item) => (item.key === activeFinancingKey ? SLICE_ACTIVE_OFFSET : 0)),
+          hoverOffset: SLICE_ACTIVE_OFFSET,
           hoverBackgroundColor: filteredFinancingTypes.map((item: { key: FinancingType; label: string; value: number; percentage: number; color: string }) => {
             const colorIndex = financesOptions.financingType.findIndex((option) => option.value === item.key);
             return FINANCING_TYPE_COLORS[colorIndex] ?? '#1d4ed8';
@@ -917,7 +919,7 @@ const FinancesPage: React.FC = () => {
         },
       ],
     };
-  }, [filteredFinancingTypes, financesOptions]);
+  }, [activeFinancingKey, filteredFinancingTypes, financesOptions]);
 
   const remainingFinancingTypeOptions = useMemo(
     () => realFinancingTypeOptions.filter((option) => !selectedFinancingTypeFilters.includes(option.value as FinancingType)),
@@ -929,6 +931,10 @@ const FinancesPage: React.FC = () => {
       responsive: true,
       maintainAspectRatio: false,
       cutout: '72%',
+      layout: { padding: SLICE_ACTIVE_OFFSET },
+      onHover: (_event, elements) => {
+        setActiveFinancingKey(elements.length ? (filteredFinancingTypes[elements[0].index]?.key ?? null) : null);
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -945,8 +951,11 @@ const FinancesPage: React.FC = () => {
         },
       },
     }),
-    [currencyUnitShort],
+    [currencyUnitShort, filteredFinancingTypes],
   );
+
+  const activeExpense = filteredExpenses.find((item) => item.key === activeExpenseKey) ?? null;
+  const activeFinancing = filteredFinancingTypes.find((item) => item.key === activeFinancingKey) ?? null;
 
   const topRegions = useMemo(
     () =>
@@ -1073,18 +1082,6 @@ const FinancesPage: React.FC = () => {
     setFilters((prev) => ({ ...prev, status: value }));
   }, []);
 
-  const handleCofinancingChartSelect = useCallback(
-    (event: React.ChangeEvent<HTMLSelectElement>) => {
-      const value = event.target.value as CofinancingType;
-      if (!value) {
-        return;
-      }
-      handleChartFilterAdd('cofinancing', value);
-      event.currentTarget.value = '';
-    },
-    [handleChartFilterAdd],
-  );
-
   const handleExpenseChartSelect = useCallback(
     (event: React.ChangeEvent<HTMLSelectElement>) => {
       const value = event.target.value as ExpenseCategory;
@@ -1107,13 +1104,6 @@ const FinancesPage: React.FC = () => {
       event.currentTarget.value = '';
     },
     [handleChartFilterAdd],
-  );
-
-  const removeCofinancingChip = useCallback(
-    (value: CofinancingType) => {
-      handleChartFilterRemove('cofinancing', value);
-    },
-    [handleChartFilterRemove],
   );
 
   const removeExpenseChip = useCallback(
@@ -1411,10 +1401,12 @@ const FinancesPage: React.FC = () => {
                 </DownloadableChart>
                 <div className="finances-doughnut-center">
                   <span className="value">
-                    {formatNumber(selectedExpenseTotal, { maximumFractionDigits: 1 })}
+                    {formatNumber(activeExpense?.value ?? selectedExpenseTotal, { maximumFractionDigits: 1 })}
                   </span>
                   <span className="label">{currencyUnitShort}</span>
-                  <span className="sub-label">{selectedExpenseLabel}</span>
+                  <span className="sub-label">
+                    {activeExpense ? `${activeExpense.label} · ${activeExpense.percentage.toFixed(1)}%` : selectedExpenseLabel}
+                  </span>
                 </div>
               </div>
               <button
@@ -1441,7 +1433,9 @@ const FinancesPage: React.FC = () => {
                     {filteredExpenses.map((item) => (
                       <li
                         key={item.key}
-                        className={filters.expense === item.key ? 'active' : undefined}
+                        className={filters.expense === item.key || activeExpenseKey === item.key ? 'active' : undefined}
+                        onMouseEnter={() => setActiveExpenseKey(item.key)}
+                        onMouseLeave={() => setActiveExpenseKey(null)}
                       >
                         <span
                           className="finances-breakdown-dot"
@@ -1520,10 +1514,12 @@ const FinancesPage: React.FC = () => {
                 />
                 <div className="finances-doughnut-center">
                   <span className="value">
-                    {formatNumber(selectedFinancingTypeTotal, { maximumFractionDigits: 1 })}
+                    {formatNumber(activeFinancing?.value ?? selectedFinancingTypeTotal, { maximumFractionDigits: 1 })}
                   </span>
                   <span className="label">{currencyUnitShort}</span>
-                  <span className="sub-label">{selectedFinancingLabel}</span>
+                  <span className="sub-label">
+                    {activeFinancing ? `${activeFinancing.label} · ${activeFinancing.percentage.toFixed(1)}%` : selectedFinancingLabel}
+                  </span>
                 </div>
               </div>
               <button
@@ -1550,7 +1546,9 @@ const FinancesPage: React.FC = () => {
                     {filteredFinancingTypes.map((item) => (
                       <li
                         key={item.key}
-                        className={filters.financingType === item.key ? 'active' : undefined}
+                        className={filters.financingType === item.key || activeFinancingKey === item.key ? 'active' : undefined}
+                        onMouseEnter={() => setActiveFinancingKey(item.key)}
+                        onMouseLeave={() => setActiveFinancingKey(null)}
                       >
                         <span
                           className="finances-breakdown-dot"
@@ -1578,47 +1576,6 @@ const FinancesPage: React.FC = () => {
             <header className="finances-chart-header">
               <h2>{t('finances_cofinancing_card_title')}</h2>
             </header>
-            <div className="finances-chip-select-row">
-              <select
-                id="cofinancing-chart-filter"
-                className="finances-chip-select"
-                aria-label={t('finances_add_indicator_label')}
-                value=""
-                onChange={handleCofinancingChartSelect}
-                disabled={remainingCofinancingOptions.length === 0}
-              >
-                <option value="" disabled>
-                  {remainingCofinancingOptions.length ? t('fin_select_indicator') : t('fin_all_added_indicator')}
-                </option>
-                {remainingCofinancingOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="finances-chip-list" aria-live="polite">
-              {selectedCofinancingFilters.length ? (
-                selectedCofinancingFilters.map((value) => {
-                  const option = COFINANCING_OPTIONS.find((item: { value: string; label: string }) => item.value === value);
-                  return (
-                    <span key={value} className="finances-chip-pill">
-                      {option?.label ?? value}
-                      <button
-                        type="button"
-                        className="finances-chip-remove"
-                          aria-label={t('finances_remove_indicator_aria', { label: option?.label ?? value })}
-                        onClick={() => removeCofinancingChip(value)}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  );
-                })
-              ) : (
-                  <span className="finances-chip-placeholder">{t('finances_filters_placeholder')}</span>
-              )}
-            </div>
             <div className="finances-chart">
               <DownloadableChart dataset="finances-cofinancing">
                 <Bar data={cofinancingChartData} options={cofinancingChartOptions} updateMode="resize" />
@@ -1668,7 +1625,30 @@ const FinancesPage: React.FC = () => {
         <section className="finances-top" aria-label={t('finances_leaders_aria')}>
           <header className="finances-panel-header">
             <h2>{t('finances_leaders_title')}</h2>
-            <span>{t('finances_leaders_subtitle')}</span>
+            <div className="finances-panel-actions">
+              <span>{t('finances_leaders_subtitle')}</span>
+              <ChartDownloadButton
+                dataset="finances-leaders"
+                renderCanvas={() =>
+                  renderTableImage({
+                    title: t('finances_leaders_title'),
+                    subtitle: t('finances_leaders_subtitle'),
+                    columns: [
+                      t('table_header_region'),
+                      t('table_header_financing'),
+                      t('table_header_previous_year'),
+                      t('table_header_trend'),
+                    ],
+                    rows: topRegions.map((region) => [
+                      region.name,
+                      formatNumber(region.total, { maximumFractionDigits: 1 }),
+                      formatNumber(region.lastYear, { maximumFractionDigits: 1 }),
+                      `${region.trend >= 0 ? '▲' : '▼'} ${formatNumber(Math.abs(region.trend), { maximumFractionDigits: 1 })}%`,
+                    ]),
+                  })
+                }
+              />
+            </div>
           </header>
           <table>
             <thead>
@@ -1713,7 +1693,27 @@ const FinancesPage: React.FC = () => {
         <section className="finances-comparison" aria-label={t('finances_comparison_aria')}>
           <header className="finances-panel-header">
             <h2>{t('comparison_national_level')}</h2>
-            {!isNational && <span>{selectedRegion?.name}</span>}
+            {!isNational && (
+              <div className="finances-panel-actions">
+                <span>{selectedRegion?.name}</span>
+                <ChartDownloadButton
+                  dataset="finances-national-comparison"
+                  renderCanvas={() =>
+                    renderTableImage({
+                      title: t('comparison_national_level'),
+                      subtitle: selectedRegion?.name,
+                      columns: [
+                        t('table_header_indicator'),
+                        selectedRegion?.shortName ?? t('table_header_region_short'),
+                        t('table_header_republic'),
+                        t('table_header_share_delta'),
+                      ],
+                      rows: comparisonRows.map((row) => [row.label, row.regionValue, row.nationalValue, row.delta]),
+                    })
+                  }
+                />
+              </div>
+            )}
           </header>
           {isNational ? (
             <p className="finances-placeholder">
