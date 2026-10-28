@@ -7,7 +7,9 @@ import {
   EmployeeFilterOptions,
   EmployeeListFilters,
   EmployeeRepository,
-  FilterOptionCountString
+  FilterOptionCountString,
+  MrntiLevelOption,
+  MrntiLevelOptions
 } from "../../../application/ports/CatalogRepositories";
 import { PaginatedResult, paginateArray } from "../../../application/ports/Pagination";
 import { Employee } from "../../../domain/catalog/Employee";
@@ -125,6 +127,7 @@ type EmployeeRow = {
   academic_degree: string | null;
   h_index_scopus: string | null;
   mrnti_title: string | null;
+  mrnti_levels: Record<string, unknown> | null;
   scopus_author_id: string | null;
   researcher_id_wos: string | null;
   orcid: string | null;
@@ -144,6 +147,120 @@ const toDegreeGroup = (value: string | null): string => {
     return "Не указано";
   }
   return /^ph\.?\s*d$/i.test(text) ? "PhD" : text;
+};
+
+// The filter lists degrees in this order; any other value goes before "Не указано".
+const DEGREE_ORDER = ["Кандидат наук", "PhD", "Аспирант", "Докторант", "Магистр", "Бакалавр", "Специалист"];
+
+const sortDegrees = (values: string[]): string[] => {
+  const rank = (value: string): number => {
+    if (value === "Не указано") return DEGREE_ORDER.length + 1;
+    const index = DEGREE_ORDER.indexOf(value);
+    return index === -1 ? DEGREE_ORDER.length : index;
+  };
+  return [...values].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "ru"));
+};
+
+// An employee has up to three MRNTI codes, each split into levels in the export:
+// "1-К.МРНТИ-УР1" = 2, "1-К.МРНТИ-УР2" = 15, "1-К.МРНТИ-УР3" = 21 (codes) and "1-Т.МРНТИ-УР*" (titles).
+// A path holds the full code of each level: ["02", "02.15", "02.15.21"]; zero levels are absent.
+type MrntiPath = string[];
+
+const MRNTI_PATH_SEPARATOR = "||";
+
+// Each level is one or two digits; longer numbers ("1996") are data-entry errors and are dropped.
+const toMrntiSegment = (value: unknown): string => {
+  const digits = toStringValue(value).match(/^\d+/)?.[0];
+  return digits && digits.length <= 2 ? digits.padStart(2, "0") : "";
+};
+
+// Titles of the first level come in capitals ("ИСТОРИЯ. ИСТОРИЧЕСКИЕ НАУКИ"); write them as sentences.
+const toMrntiTitle = (value: unknown): string => {
+  const text = toStringValue(value).replace(/\s+/g, " ");
+  if (!text || text !== text.toUpperCase()) {
+    return text;
+  }
+  return text
+    .toLowerCase()
+    .replace(/(^|[.!?]\s+)(\p{L})/gu, (_match, prefix: string, letter: string) => prefix + letter.toUpperCase());
+};
+
+const readMrntiPaths = (
+  levels: Record<string, unknown> | null,
+  fallbackCode: string | null,
+  titleVotes: Map<string, Map<string, number>>
+): MrntiPath[] => {
+  const vote = (code: string, title: string) => {
+    if (!title) return;
+    const counts = titleVotes.get(code) ?? new Map<string, number>();
+    counts.set(title, (counts.get(title) ?? 0) + 1);
+    titleVotes.set(code, counts);
+  };
+
+  const paths: MrntiPath[] = [];
+  for (const index of [1, 2, 3]) {
+    const segments = [1, 2, 3].map((level) => toMrntiSegment(levels?.[`${index}-К.МРНТИ-УР${level}`]));
+    if (!segments[0]) continue;
+    const path: MrntiPath = [segments[0]];
+    vote(path[0], toMrntiTitle(levels?.[`${index}-Т.МРНТИ-УР1`]));
+    for (const level of [2, 3]) {
+      const segment = segments[level - 1];
+      if (!segment || segment === "00") break;
+      path.push(`${path[path.length - 1]}.${segment}`);
+      vote(path[path.length - 1], toMrntiTitle(levels?.[`${index}-Т.МРНТИ-УР${level}`]));
+    }
+    paths.push(path);
+  }
+
+  if (paths.length === 0 && fallbackCode) {
+    const segments = toStringValue(fallbackCode).split(".").map(toMrntiSegment);
+    if (segments[0]) {
+      const path: MrntiPath = [segments[0]];
+      for (const segment of segments.slice(1, 3)) {
+        if (!segment || segment === "00") break;
+        path.push(`${path[path.length - 1]}.${segment}`);
+      }
+      paths.push(path);
+    }
+  }
+  return paths;
+};
+
+const getMrntiPaths = (employee: Employee): MrntiPath[] =>
+  toStringValue(employee.metrics["mrntiPaths"])
+    .split(MRNTI_PATH_SEPARATOR)
+    .filter(Boolean)
+    .map((code) => code.split(".").map((_segment, index, segments) => segments.slice(0, index + 1).join(".")));
+
+// The MRNTI levels narrow each other like a tree: a level-2 choice under "02" narrows only
+// section 02, other chosen sections stay whole. A level-2/3 code also implies its parents.
+const toMrntiSelection = (filters: EmployeeListFilters): Array<Set<string>> => {
+  const level1 = splitMultiValue(filters.mrnti).map((value) => toMrntiSegment(value)).filter(Boolean);
+  const level2 = splitMultiValue(filters.mrnti2);
+  const level3 = splitMultiValue(filters.mrnti3);
+  const parent = (code: string) => code.split(".").slice(0, -1).join(".");
+  return [
+    new Set([...level1, ...level2.map(parent), ...level3.map((code) => parent(parent(code)))]),
+    new Set([...level2, ...level3.map(parent)]),
+    new Set(level3)
+  ];
+};
+
+const matchesMrnti = (paths: MrntiPath[], selection: Array<Set<string>>): boolean => {
+  if (selection[0].size === 0) {
+    return true;
+  }
+  return paths.some((path) =>
+    selection.every((selected, level) => {
+      if (level === 0) {
+        return selected.has(path[0]);
+      }
+      // Only the choices under this path's parent narrow it.
+      const parentCode = path[level - 1];
+      const narrowed = Array.from(selected).some((code) => code.startsWith(`${parentCode}.`));
+      return !narrowed || (path[level] !== undefined && selected.has(path[level]));
+    })
+  );
 };
 
 // Top-level MRNTI section for the filter, e.g. "31.19.0" + "ХИМИЯ" -> "31 — Химия".
@@ -229,12 +346,33 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
   private readonly qualifiedTable: string;
 
   private readonly baseCache = new TtlCache<Employee[]>(CATALOG_CACHE_TTL_MS);
+  // MRNTI code ("02", "02.15", "02.15.21") -> title, filled by loadBase.
+  private mrntiTitles = new Map<string, string>();
 
   constructor(
     private readonly pool: Pool,
     tableName: string
   ) {
     this.qualifiedTable = toQualifiedTable(tableName);
+  }
+
+  private toMrntiLevelOptions(employees: Employee[]): MrntiLevelOptions {
+    const codes = new Set(employees.flatMap((employee) => getMrntiPaths(employee).flat()));
+    const levels: MrntiLevelOption[][] = [[], [], []];
+    for (const code of Array.from(codes).sort()) {
+      const segments = code.split(".");
+      const title = this.mrntiTitles.get(code);
+      // A few codes in the source have no title (typos); a bare number would mean nothing in the list.
+      if (!title) {
+        continue;
+      }
+      levels[segments.length - 1].push({
+        value: code,
+        label: `${segments[segments.length - 1]}-${title}`,
+        ...(segments.length > 1 ? { parent: segments.slice(0, -1).join(".") } : {})
+      });
+    }
+    return { level1: levels[0], level2: levels[1], level3: levels[2] };
   }
 
   async list(filters: EmployeeListFilters): Promise<PaginatedResult<Employee>> {
@@ -253,11 +391,12 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       department: sortUniqueStrings(employees.map((employee) => employee.department)),
       affiliateType: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["affiliateType"]))),
       gender: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["gender"]))),
-      degree: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["degreeGroup"]))),
+      degree: sortDegrees(sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["degreeGroup"])))),
       citizenship: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["citizenship"]))),
       projectRole: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["projectRole"]))),
       hIndexGroup: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["hIndexGroup"]))),
       mrnti: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["mrntiGroup"]))),
+      mrntiLevels: this.toMrntiLevelOptions(employees),
       classifier: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["classifier"]))),
       minAge: ages.length ? Math.min(...ages) : 0,
       maxAge: ages.length ? Math.max(...ages) : 0
@@ -266,6 +405,10 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
 
   async getFilterMeta(filters: EmployeeListFilters): Promise<EmployeeFilterMeta> {
     const employees = await this.listAll(filters);
+    const hasMrntiFilter = Boolean(filters.mrnti || filters.mrnti2 || filters.mrnti3);
+    const withoutMrnti = hasMrntiFilter
+      ? await this.listAll({ ...filters, mrnti: undefined, mrnti2: undefined, mrnti3: undefined })
+      : employees;
     const ages = employees.map((employee) => toNumber(employee.metrics["age"])).filter((value) => Number.isFinite(value) && value > 0);
 
     return {
@@ -280,6 +423,11 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       projectRole: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["projectRole"]))),
       hIndexGroup: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["hIndexGroup"]))),
       mrnti: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["mrntiGroup"]))),
+      // Counted with every filter except MRNTI itself, so the codes next to a chosen one keep
+      // their numbers; an employee counts once per code even when several of their codes share it.
+      mrntiLevels: toCountedStrings(
+        withoutMrnti.flatMap((employee) => Array.from(new Set(getMrntiPaths(employee).flat())))
+      ),
       classifier: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["classifier"]))),
       minAge: ages.length ? Math.min(...ages) : 0,
       maxAge: ages.length ? Math.max(...ages) : 0
@@ -295,7 +443,12 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
           id, name, position, department, region, email, phone, h_index, academic_degree,
           scopus_author_id, researcher_id_wos, orcid, gender, citizenship, project_role,
           mrnti, classifier, project_ids, excel_data->>'H-index SCOPUS' AS h_index_scopus,
-          excel_data->>'1-Т.МРНТИ-УР1' AS mrnti_title
+          excel_data->>'1-Т.МРНТИ-УР1' AS mrnti_title,
+          (
+            SELECT jsonb_object_agg(key, value)
+            FROM jsonb_each(excel_data)
+            WHERE key ~ '^[123]-[КТ]\.МРНТИ-УР[123]$'
+          ) AS mrnti_levels
         FROM ${this.qualifiedTable}
         -- Employees with a Scopus H-index first (highest first), then the rest alphabetically.
         ORDER BY
@@ -306,8 +459,10 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       `;
 
       const rows = (await this.pool.query<EmployeeRow>(query)).rows;
+      const titleVotes = new Map<string, Map<string, number>>();
 
       const base: Employee[] = rows.map((row) => {
+        const mrntiPaths = readMrntiPaths(row.mrnti_levels, row.mrnti, titleVotes);
         const hIndex = toNumber(row.h_index);
         const hIndexScopus = toOptionalNumber(row.h_index_scopus);
         const region = cleanText(row.region);
@@ -340,6 +495,7 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
             hIndexGroup: toHIndexGroup(hIndex),
             mrnti: cleanText(row.mrnti),
             mrntiGroup: toMrntiGroup(row.mrnti, row.mrnti_title),
+            mrntiPaths: mrntiPaths.map((path) => path[path.length - 1]).join(MRNTI_PATH_SEPARATOR),
             classifier: cleanText(row.classifier),
             status: "подтвержденный",
             // Omitted when the export has no Scopus H-index for the employee.
@@ -351,6 +507,13 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       });
 
       unifyMrntiGroups(base);
+      // The source spells some titles differently; each code takes its most frequent title.
+      this.mrntiTitles = new Map(
+        Array.from(titleVotes.entries()).map(([code, counts]) => [
+          code,
+          Array.from(counts.entries()).sort((a, b) => b[1] - a[1])[0][0]
+        ])
+      );
       return base;
     });
   }
@@ -358,6 +521,8 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
   private async listAll(filters: EmployeeListFilters): Promise<Employee[]> {
     const base = await this.loadBase();
     const searchTerm = filters.searchTerm ?? filters.q;
+
+    const mrntiSelection = toMrntiSelection(filters);
 
     return withOverlay(base, this.localEmployees, this.deletedEmployeeIds).filter((employee) => {
       if (filters.region && !matchesRegion(employee.region, filters.region)) {
@@ -389,17 +554,8 @@ export class PostgresEmployeeRepository implements EmployeeRepository {
       if (filters.hIndexGroup && !isSame(toStringValue(employee.metrics["hIndexGroup"]), filters.hIndexGroup)) {
         return false;
       }
-      const mrntiValues = splitMultiValue(filters.mrnti);
-      if (mrntiValues.length > 0) {
-        // Options are top-level sections ("31 — Химия"); match on the code's first segment.
-        const code = toStringValue(employee.metrics["mrnti"]);
-        const matches = mrntiValues.some((value) => {
-          const section = value.match(/^\d+/)?.[0];
-          return section ? code.split(".")[0] === section : contains(code, value);
-        });
-        if (!matches) {
-          return false;
-        }
+      if (!matchesMrnti(getMrntiPaths(employee), mrntiSelection)) {
+        return false;
       }
       if (filters.classifier && !contains(toStringValue(employee.metrics["classifier"]), filters.classifier)) {
         return false;

@@ -218,7 +218,22 @@ export interface EmployeeFilterOptions {
   projectRole: string[];
   hIndexGroup: string[];
   mrnti: string[];
+  mrntiLevels?: MrntiLevelOptions;
   classifier: string[];
+}
+
+// MRNTI levels as "код-текст" options: value is the full code ("02", "02.15", "02.15.21"),
+// label the level's own segment ("15-Общефилософские проблемы"), parent the code one level up.
+export interface MrntiLevelOption {
+  value: string;
+  label: string;
+  parent?: string;
+}
+
+export interface MrntiLevelOptions {
+  level1: MrntiLevelOption[];
+  level2: MrntiLevelOption[];
+  level3: MrntiLevelOption[];
 }
 
 export interface PublicationFilterOptions {
@@ -260,6 +275,8 @@ export interface EmployeeFilterMeta {
   projectRole: FilterOptionCountString[];
   hIndexGroup: FilterOptionCountString[];
   mrnti: FilterOptionCountString[];
+  // Employees per MRNTI code of any level.
+  mrntiLevels?: FilterOptionCountString[];
   classifier: FilterOptionCountString[];
   minAge: number;
   maxAge: number;

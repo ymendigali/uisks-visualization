@@ -392,6 +392,7 @@ export class LegacyEmployeeRepository implements EmployeeRepository {
       projectRole: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["projectRole"]))),
       hIndexGroup: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["hIndexGroup"]))),
       mrnti: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["mrnti"]))),
+      mrntiLevels: { level1: [], level2: [], level3: [] },
       classifier: sortUniqueStrings(employees.map((employee) => toStringValue(employee.metrics["classifier"]))),
       minAge: ages.length ? Math.min(...ages) : 0,
       maxAge: ages.length ? Math.max(...ages) : 0
@@ -415,6 +416,7 @@ export class LegacyEmployeeRepository implements EmployeeRepository {
       projectRole: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["projectRole"]))),
       hIndexGroup: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["hIndexGroup"]))),
       mrnti: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["mrnti"]))),
+      mrntiLevels: [],
       classifier: toCountedStrings(employees.map((employee) => toStringValue(employee.metrics["classifier"]))),
       minAge: ages.length ? Math.min(...ages) : 0,
       maxAge: ages.length ? Math.max(...ages) : 0

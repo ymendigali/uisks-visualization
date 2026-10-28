@@ -399,6 +399,10 @@ const resources = {
       "filter_section_research_codes": "Классификаторы",
       "filter_label_mrnti": "МРНТИ",
       "filter_option_all_codes": "Все коды",
+      "filter_label_mrnti_level1": "МРНТИ — уровень 1",
+      "filter_label_mrnti_level2": "МРНТИ — уровень 2",
+      "filter_label_mrnti_level3": "МРНТИ — уровень 3",
+      "filter_mrnti_pick_parent": "Сначала выберите уровень выше",
       "mrnti_11_desc": "Математика", // 11.00.00
       "mrnti_27_desc": "Социальные науки", // 27.00.00
       "mrnti_55_desc": "Технические науки", // 55.00.00
@@ -1123,6 +1127,10 @@ const resources = {
       "filter_section_research_codes": "Зерттеу кодтары",
       "filter_label_mrnti": "МРНТИ",
       "filter_option_all_codes": "Барлық кодтар",
+      "filter_label_mrnti_level1": "МРНТИ — 1-деңгей",
+      "filter_label_mrnti_level2": "МРНТИ — 2-деңгей",
+      "filter_label_mrnti_level3": "МРНТИ — 3-деңгей",
+      "filter_mrnti_pick_parent": "Алдымен жоғарғы деңгейді таңдаңыз",
       "mrnti_11_desc": "Математика", // 11.00.00
       "mrnti_27_desc": "Әлеуметтік ғылымдар", // 27.00.00
       "mrnti_55_desc": "Техникалық ғылымдар", // 55.00.00
@@ -1837,6 +1845,10 @@ const resources = {
       "filter_section_research_codes": "Research codes",
       "filter_label_mrnti": "MRNTI",
       "filter_option_all_codes": "All codes",
+      "filter_label_mrnti_level1": "MRNTI — level 1",
+      "filter_label_mrnti_level2": "MRNTI — level 2",
+      "filter_label_mrnti_level3": "MRNTI — level 3",
+      "filter_mrnti_pick_parent": "Select the level above first",
       "mrnti_11_desc": "Mathematics",
       "mrnti_27_desc": "Social sciences",
       "mrnti_55_desc": "Technical sciences",

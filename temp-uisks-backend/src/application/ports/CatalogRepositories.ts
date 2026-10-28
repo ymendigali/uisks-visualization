@@ -37,6 +37,9 @@ export type EmployeeListFilters = {
   projectRole?: string;
   hIndexGroup?: string;
   mrnti?: string;
+  // Second and third MRNTI levels ("02.15", "02.15.21"), multi-select like mrnti.
+  mrnti2?: string;
+  mrnti3?: string;
   classifier?: string;
   degree?: string;
   minHIndex?: number;
@@ -102,9 +105,24 @@ export interface EmployeeFilterOptions {
   projectRole: string[];
   hIndexGroup: string[];
   mrnti: string[];
+  mrntiLevels: MrntiLevelOptions;
   classifier: string[];
   minAge: number;
   maxAge: number;
+}
+
+// MRNTI levels as "код-текст" options: value is the full code ("02", "02.15", "02.15.21"),
+// label shows the level's own segment ("15-Общефилософские проблемы"), parent links the levels.
+export interface MrntiLevelOption {
+  value: string;
+  label: string;
+  parent?: string;
+}
+
+export interface MrntiLevelOptions {
+  level1: MrntiLevelOption[];
+  level2: MrntiLevelOption[];
+  level3: MrntiLevelOption[];
 }
 
 export interface EmployeeFilterMeta {
@@ -119,6 +137,8 @@ export interface EmployeeFilterMeta {
   projectRole: FilterOptionCountString[];
   hIndexGroup: FilterOptionCountString[];
   mrnti: FilterOptionCountString[];
+  // Employees per MRNTI code of any level, keyed by the full code.
+  mrntiLevels: FilterOptionCountString[];
   classifier: FilterOptionCountString[];
   minAge: number;
   maxAge: number;

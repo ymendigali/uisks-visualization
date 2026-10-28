@@ -17,6 +17,8 @@ interface EmployeesFilterParams {
   projectRole: string;
   hIndexGroup: '0-1' | '2-5' | '6-10' | '10+' | 'all';
   mrnti: string;
+  mrnti2: string;
+  mrnti3: string;
   classifier: string;
   sort?: string;
 }
@@ -78,6 +80,7 @@ export const useEmployeesData = <TEmployee>({
             projectRole: payload.projectRole ?? [],
             hIndexGroup: payload.hIndexGroup ?? [],
             mrnti: payload.mrnti ?? [],
+            mrntiLevels: payload.mrntiLevels,
             classifier: payload.classifier ?? [],
           });
         }
@@ -113,6 +116,8 @@ export const useEmployeesData = <TEmployee>({
           projectRole: filters.projectRole === 'all' ? undefined : filters.projectRole,
           hIndexGroup: filters.hIndexGroup === 'all' ? undefined : filters.hIndexGroup,
           mrnti: filters.mrnti === 'all' ? undefined : filters.mrnti,
+          mrnti2: filters.mrnti2 === 'all' ? undefined : filters.mrnti2,
+          mrnti3: filters.mrnti3 === 'all' ? undefined : filters.mrnti3,
           classifier: filters.classifier === 'all' ? undefined : filters.classifier,
           minHIndex: hIndexRange.min,
           maxHIndex: hIndexRange.max,
@@ -144,6 +149,8 @@ export const useEmployeesData = <TEmployee>({
     filters.maxAge,
     filters.minAge,
     filters.mrnti,
+    filters.mrnti2,
+    filters.mrnti3,
     filters.position,
     filters.projectRole,
     filters.regionId,
@@ -169,6 +176,8 @@ export const useEmployeesData = <TEmployee>({
       projectRole: filters.projectRole === 'all' ? undefined : filters.projectRole,
       hIndexGroup: filters.hIndexGroup === 'all' ? undefined : filters.hIndexGroup,
       mrnti: filters.mrnti === 'all' ? undefined : filters.mrnti,
+      mrnti2: filters.mrnti2 === 'all' ? undefined : filters.mrnti2,
+      mrnti3: filters.mrnti3 === 'all' ? undefined : filters.mrnti3,
       classifier: filters.classifier === 'all' ? undefined : filters.classifier,
       minHIndex: hIndexRange.min,
       maxHIndex: hIndexRange.max,
@@ -188,6 +197,8 @@ export const useEmployeesData = <TEmployee>({
     filters.maxAge,
     filters.minAge,
     filters.mrnti,
+    filters.mrnti2,
+    filters.mrnti3,
     filters.position,
     filters.degree,
     filters.hIndexGroup,

@@ -75,7 +75,10 @@ interface EmployeeFilters {
   citizenship: CitizenshipType | 'all';
   projectRole: string;
   hIndexGroup: HIndexGroup | 'all';
+  // Three MRNTI levels, each multi-select ("02", "02.15", "02.15.21" joined by "||").
   mrnti: MRNTIType;
+  mrnti2: MRNTIType;
+  mrnti3: MRNTIType;
   classifier: ClassifierType;
   regionId: RegionId | 'all';
   // Whole-list order from the backend; applied immediately, kept with the other filters.
@@ -151,6 +154,8 @@ const createInitialFilters = (): EmployeeFilters => ({
   projectRole: 'all',
   hIndexGroup: 'all',
   mrnti: 'all',
+  mrnti2: 'all',
+  mrnti3: 'all',
   classifier: 'all',
   regionId: 'all',
   sort: 'hindex_desc',
@@ -317,10 +322,20 @@ const EmployeesPage: React.FC = () => {
     () => (employeeFilters?.hIndexGroup.length ? employeeFilters.hIndexGroup : ['0-1', '2-5', '6-10', '10+']),
     [employeeFilters?.hIndexGroup],
   );
-  const allMrntiCodes = useMemo(
-    () => (employeeFilters?.mrnti.length ? employeeFilters.mrnti : ['11.00.00', '27.00.00', '55.00.00']),
-    [employeeFilters?.mrnti],
-  );
+  // Lower MRNTI levels list only the codes under the chosen higher-level ones.
+  const mrntiLevel1 = toMultiValues(filters.mrnti);
+  const mrntiLevel2 = toMultiValues(filters.mrnti2);
+  const mrntiLevel3 = toMultiValues(filters.mrnti3);
+  const mrntiLevelOptions = useMemo(() => {
+    const levels = employeeFilters?.mrntiLevels;
+    const level1Set = new Set(toMultiValues(filters.mrnti));
+    const level2Set = new Set(toMultiValues(filters.mrnti2));
+    return {
+      level1: levels?.level1 ?? [],
+      level2: (levels?.level2 ?? []).filter((option) => level1Set.has(option.parent ?? '')),
+      level3: (levels?.level3 ?? []).filter((option) => level2Set.has(option.parent ?? '')),
+    };
+  }, [employeeFilters?.mrntiLevels, filters.mrnti, filters.mrnti2]);
   const degreeCountByValue = useMemo(
     () => new Map((employeeFiltersMeta?.degree ?? []).map((item) => [item.value, item.count])),
     [employeeFiltersMeta?.degree],
@@ -357,9 +372,14 @@ const EmployeesPage: React.FC = () => {
   );
   // hIndexGroupCountByValue: использовался только в скрытом блоке "Метрики" (см. ниже), временно не нужен.
   const mrntiCountByValue = useMemo(
-    () => new Map((employeeFiltersMeta?.mrnti ?? []).map((item) => [item.value, item.count])),
-    [employeeFiltersMeta?.mrnti],
+    () => new Map((employeeFiltersMeta?.mrntiLevels ?? []).map((item) => [item.value, item.count])),
+    [employeeFiltersMeta?.mrntiLevels],
   );
+  const toMrntiOptions = (options: Array<{ value: string; label: string }>) =>
+    options.map((option) => ({
+      value: option.value,
+      label: option.label + (mrntiCountByValue.has(option.value) ? ` (${mrntiCountByValue.get(option.value)})` : ''),
+    }));
 
   // Stored values are "руководитель" / "исполнитель"; the lead role is listed first.
   const allProjectRoles = useMemo(
@@ -384,7 +404,9 @@ const EmployeesPage: React.FC = () => {
       degree: allDegrees.length,
       position: allPositions.length,
       projectRole: allProjectRoles.length,
-      mrnti: allMrntiCodes.length,
+      mrnti: mrntiLevelOptions.level1.length,
+      mrnti2: mrntiLevelOptions.level2.length,
+      mrnti3: mrntiLevelOptions.level3.length,
       classifier: 3,
       hIndex: allHIndexGroups.length,
     }),
@@ -394,7 +416,7 @@ const EmployeesPage: React.FC = () => {
       allDegrees.length,
       allGenders.length,
       allHIndexGroups.length,
-      allMrntiCodes.length,
+      mrntiLevelOptions,
       allPositions.length,
       allProjectRoles.length,
       regions.length,
@@ -414,6 +436,25 @@ const EmployeesPage: React.FC = () => {
     setFilters(prev => ({ ...prev, [name]: value }));
   };
   
+  // Unchecking a higher MRNTI level drops the lower-level codes under it.
+  const handleMrntiChange = (level: 1 | 2 | 3, values: string[]) => {
+    setFilters((prev) => {
+      const level1 = level === 1 ? values : toMultiValues(prev.mrnti);
+      const level2 = (level === 2 ? values : toMultiValues(prev.mrnti2)).filter((code) =>
+        level1.some((parent) => code.startsWith(`${parent}.`)),
+      );
+      const level3 = (level === 3 ? values : toMultiValues(prev.mrnti3)).filter((code) =>
+        level2.some((parent) => code.startsWith(`${parent}.`)),
+      );
+      return {
+        ...prev,
+        mrnti: fromMultiValues(level1),
+        mrnti2: fromMultiValues(level2),
+        mrnti3: fromMultiValues(level3),
+      };
+    });
+  };
+
   // Page goes back to 1 only on explicit apply/reset, never on mount, so a page restored
   // after returning from a profile is kept.
   const resetFilters = () => {
@@ -651,6 +692,8 @@ const EmployeesPage: React.FC = () => {
         projectRole: appliedFilters.projectRole === 'all' ? undefined : appliedFilters.projectRole,
         hIndexGroup: appliedFilters.hIndexGroup === 'all' ? undefined : appliedFilters.hIndexGroup,
         mrnti: appliedFilters.mrnti === 'all' ? undefined : appliedFilters.mrnti,
+        mrnti2: appliedFilters.mrnti2 === 'all' ? undefined : appliedFilters.mrnti2,
+        mrnti3: appliedFilters.mrnti3 === 'all' ? undefined : appliedFilters.mrnti3,
         classifier: appliedFilters.classifier === 'all' ? undefined : appliedFilters.classifier,
         minHIndex: hIndexRange.min,
         maxHIndex: hIndexRange.max,
@@ -924,27 +967,52 @@ const EmployeesPage: React.FC = () => {
               <div className="employees-filter-item">
 
                 <label htmlFor="mrnti">
-                  {t('filter_label_mrnti')}
+                  {t('filter_label_mrnti_level1')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.mrnti}</span>
                 </label>
                 <MultiSelect
                   id="mrnti"
                   className="employees-multi-trigger"
-                  values={toMultiValues(filters.mrnti)}
-                  onChange={(values) => handleFilterChange('mrnti', fromMultiValues(values))}
+                  values={mrntiLevel1}
+                  onChange={(values) => handleMrntiChange(1, values)}
                   allLabel={t('filter_option_all_codes')}
-                  options={allMrntiCodes.map((mrntiOption) => ({
-                    value: mrntiOption,
-                    label:
-                      (mrntiOption === '11.00.00'
-                        ? `${mrntiOption} — ${t('mrnti_11_desc')}`
-                        : mrntiOption === '27.00.00'
-                          ? `${mrntiOption} — ${t('mrnti_27_desc')}`
-                          : mrntiOption === '55.00.00'
-                            ? `${mrntiOption} — ${t('mrnti_55_desc')}`
-                            : mrntiOption) +
-                      (mrntiCountByValue.get(mrntiOption) !== undefined ? ` (${mrntiCountByValue.get(mrntiOption)})` : ''),
-                  }))}
+                  options={toMrntiOptions(mrntiLevelOptions.level1)}
+                />
+              </div>
+              <div className="employees-filter-item">
+                <label htmlFor="mrnti2">
+                  {t('filter_label_mrnti_level2')}
+                  {mrntiLevel1.length > 0 && (
+                    <span className="employees-filter-badge">доступно {employeesAvailableCounts.mrnti2}</span>
+                  )}
+                </label>
+                <MultiSelect
+                  id="mrnti2"
+                  className="employees-multi-trigger"
+                  values={mrntiLevel2}
+                  onChange={(values) => handleMrntiChange(2, values)}
+                  allLabel={mrntiLevel1.length > 0 ? t('filter_option_all_codes') : t('filter_mrnti_pick_parent')}
+                  options={toMrntiOptions(mrntiLevelOptions.level2)}
+                  disabled={mrntiLevel1.length === 0}
+                  searchable
+                />
+              </div>
+              <div className="employees-filter-item">
+                <label htmlFor="mrnti3">
+                  {t('filter_label_mrnti_level3')}
+                  {mrntiLevel2.length > 0 && (
+                    <span className="employees-filter-badge">доступно {employeesAvailableCounts.mrnti3}</span>
+                  )}
+                </label>
+                <MultiSelect
+                  id="mrnti3"
+                  className="employees-multi-trigger"
+                  values={mrntiLevel3}
+                  onChange={(values) => handleMrntiChange(3, values)}
+                  allLabel={mrntiLevel2.length > 0 ? t('filter_option_all_codes') : t('filter_mrnti_pick_parent')}
+                  options={toMrntiOptions(mrntiLevelOptions.level3)}
+                  disabled={mrntiLevel2.length === 0}
+                  searchable
                 />
               </div>
             </div>

@@ -305,6 +305,8 @@ export const employeesApi = {
     projectRole?: string;
     hIndexGroup?: string;
     mrnti?: string;
+    mrnti2?: string;
+    mrnti3?: string;
     classifier?: string;
     minHIndex?: number;
     maxHIndex?: number;
@@ -335,6 +337,8 @@ export const employeesApi = {
     projectRole?: string;
     hIndexGroup?: string;
     mrnti?: string;
+    mrnti2?: string;
+    mrnti3?: string;
     classifier?: string;
     minHIndex?: number;
     maxHIndex?: number;
