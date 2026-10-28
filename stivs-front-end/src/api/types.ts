@@ -390,7 +390,8 @@ export interface PublicationsHeatmap {
 
 export interface PublicationsDistributions {
   scopusWos: { scopus: number; wos: number };
-  priorities: Array<{ priority: string; value: number }>;
+  // value = publications; short is the abbreviation from the export ("НоЖЗ"), may be empty.
+  priorities: Array<{ priority: string; short: string; value: number; patents: number; implementations: number }>;
   topApplicants: Array<{ name: string; value: number }>;
   patentsVsImplementations: { patents: number; implementations: number };
 }

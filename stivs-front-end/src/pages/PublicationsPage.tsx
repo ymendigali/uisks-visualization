@@ -26,6 +26,8 @@ import { translatePriority } from '../utils/dataTranslations';
 import PageLoader from '../components/PageLoader/PageLoader';
 import DownloadableChart from '../components/Access/DownloadableChart';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
+import { useAccess } from '../context/AccessContext';
+import { exportPdfReport } from '../utils/exportPdfReport';
 import ResultsHeatmap from '../components/ResultsHeatmap/ResultsHeatmap';
 import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 
@@ -163,6 +165,12 @@ const PublicationsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { selectedRegion, selectedRegionId, setSelectedRegionId, regions } = useLocalRegionSelection();
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
+  // Priority chart labels: abbreviations by default, full official names on demand.
+  const [priorityNames, setPriorityNames] = useState<'short' | 'full'>('short');
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const { level, can } = useAccess();
+  const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
 
   const statsScrollRef = useRef<HTMLDivElement | null>(null);
   const statsDragRef = useRef<{ pointerId: number | null; startX: number; scrollLeft: number }>(
@@ -354,10 +362,12 @@ const PublicationsPage: React.FC = () => {
 
   const priorityPerformance = useMemo(
     () =>
-      (data?.distributions.priorities ?? []).map((item) => ({
-        label: translatePriority(item.priority, i18n.language),
-        value: item.value,
-      })),
+      (data?.distributions.priorities ?? [])
+        .filter((item) => item.value > 0)
+        .map((item) => {
+          const fullName = translatePriority(item.priority, i18n.language);
+          return { label: fullName, short: item.short || fullName, value: item.value };
+        }),
     [data?.distributions.priorities, i18n.language],
   );
 
@@ -378,6 +388,50 @@ const PublicationsPage: React.FC = () => {
         color: ramp[Math.round((item.value / max) * (ramp.length - 1))],
       }));
   }, [priorityPerformance]);
+
+  // The report holds what the page shows for the current filters: totals and results per priority.
+  const handleExportReport = async () => {
+    if (isExporting || !data) {
+      return;
+    }
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const appliedFilterCount = Object.entries(filters).filter(
+        ([key, value]) => key !== 'startYear' && key !== 'endYear' && value !== 'all',
+      ).length;
+      await exportPdfReport({
+        title: 'Отчёт по результативности',
+        fileNamePrefix: 'results-report',
+        subtitleLines: [
+          `Регион: ${selectedRegion?.name ?? t('republic_kazakhstan')}`,
+          `Период: ${startYear}–${endYear}`,
+          `Дополнительных фильтров: ${appliedFilterCount}`,
+          `Проектов: ${formatNumber(summary.projects)}; публикаций: ${formatNumber(summary.total)} (отечественных ${formatNumber(summary.domestic)}, зарубежных ${formatNumber(summary.foreign)}; Scopus ${formatNumber(summary.scopus)}, WoS ${formatNumber(summary.wos)}); патентов: ${formatNumber(summary.patents)}; внедрений: ${formatNumber(summary.implementations)}`,
+          `Сформировано: ${new Date().toLocaleString('ru-RU')}`,
+        ],
+        columns: [
+          { key: 'short', label: 'Сокр.' },
+          { key: 'priority', label: 'Приоритетное направление' },
+          { key: 'publications', label: 'Публикации' },
+          { key: 'patents', label: 'Патенты' },
+          { key: 'implementations', label: 'Внедрения' },
+        ],
+        rows: data.distributions.priorities.map((item) => [
+          item.short,
+          translatePriority(item.priority, i18n.language),
+          formatNumber(item.value),
+          formatNumber(item.patents),
+          formatNumber(item.implementations),
+        ]),
+      });
+    } catch (error) {
+      setExportError('Не удалось сформировать отчёт');
+      console.error('Не удалось сформировать отчёт по результативности', error);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const yearlyBarOptions = useMemo<ChartOptions<'bar'>>(
     () => ({
@@ -458,10 +512,18 @@ const PublicationsPage: React.FC = () => {
           {loadError && <p>{loadError}</p>}
         </div>
         <div className="publications-header-actions">
-          <button type="button" className="publications-export-button">
+          <button
+            type="button"
+            className="publications-export-button"
+            onClick={handleExportReport}
+            disabled={isExporting || !data || !can('export_pdf')}
+            title={can('export_pdf') ? undefined : exportHint}
+          >
             <Download size={18} />
-            {t('publications_export_button')}
+            {isExporting ? t('button_export_report_pending') : t('publications_export_button')}
           </button>
+          {!can('export_pdf') && <span className="access-export-hint">{exportHint}</span>}
+          {exportError && <span className="access-export-error" role="alert">{exportError}</span>}
         </div>
       </header>
 
@@ -719,7 +781,22 @@ const PublicationsPage: React.FC = () => {
       <section className="publications-chart-grid">
         <article className="publications-chart-card chart-span-2">
           <header>
-            <h3>{t('publications_chart_priority_subtitle')}</h3>
+            <div className="priority-header-row">
+              <h3>{t('publications_chart_priority_subtitle')}</h3>
+              <div className="priority-names-switch" role="group" aria-label={t('publications_priority_names_label')}>
+                {(['short', 'full'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={priorityNames === mode ? 'is-active' : undefined}
+                    aria-pressed={priorityNames === mode}
+                    onClick={() => setPriorityNames(mode)}
+                  >
+                    {t(`publications_priority_names_${mode}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
             <p>{t('publications_chart_priority_hint')}</p>
           </header>
           {priorityRows.length === 0 ? (
@@ -727,13 +804,14 @@ const PublicationsPage: React.FC = () => {
           ) : (
             <ol className="priority-rows">
               {priorityRows.map((row, index) => (
-                <li
-                  key={row.label}
-                  className="priority-row"
-                  title={`${row.label}: ${formatNumber(row.value)} (${row.share.toFixed(1)}%)`}
-                >
+                <li key={row.label} className="priority-row">
                   <span className="priority-rank">{index + 1}</span>
-                  <span className="priority-name">{row.label}</span>
+                  <span className="priority-name" tabIndex={0} aria-label={row.label}>
+                    <span className="priority-name-text">{priorityNames === 'short' ? row.short : row.label}</span>
+                    <span className="priority-name-tooltip" role="tooltip">
+                      {row.label}
+                    </span>
+                  </span>
                   <span className="priority-bar" aria-hidden="true">
                     <span style={{ width: `${row.width}%`, background: row.color }} />
                   </span>

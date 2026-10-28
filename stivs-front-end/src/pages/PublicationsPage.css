@@ -80,6 +80,11 @@
     transition: background 0.2s ease, color 0.2s ease;
 }
 
+.publications-export-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
 .publications-export-button:hover {
     background: #e2e8f0;
 }
@@ -818,10 +823,10 @@
 
 .priority-row {
     display: grid;
-    grid-template-columns: 1.75rem minmax(0, 1.25fr) minmax(0, 1fr) 5.5rem;
+    grid-template-columns: 1.75rem minmax(0, 1.25fr) minmax(0, 1fr) 7rem;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.55rem 0.5rem;
+    padding: 0.3rem 0.5rem;
     border-radius: 8px;
     border-bottom: 1px solid #eef2f7;
 }
@@ -837,11 +842,82 @@
     text-align: right;
 }
 
+/* One line per priority: long names are cut, the full name is in the tooltip. */
 .priority-name {
+    position: relative;
+    min-width: 0;
     color: #0f172a;
     font-size: 0.875rem;
     line-height: 1.35;
-    overflow-wrap: anywhere;
+    outline: none;
+}
+
+.priority-name-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
+}
+
+.priority-name-tooltip {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 6px);
+    z-index: 20;
+    width: max-content;
+    max-width: min(420px, 80vw);
+    padding: 0.45rem 0.65rem;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    white-space: normal;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.25);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+
+.priority-name:hover .priority-name-tooltip,
+.priority-name:focus-visible .priority-name-tooltip {
+    opacity: 1;
+    visibility: visible;
+}
+
+.priority-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.priority-names-switch {
+    display: inline-flex;
+    gap: 0.2rem;
+    padding: 0.2rem;
+    border-radius: 999px;
+    background: #f1f5f9;
+}
+
+.priority-names-switch button {
+    border: none;
+    background: transparent;
+    padding: 0.3rem 0.8rem;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+}
+
+.priority-names-switch button.is-active {
+    background: #2563eb;
+    color: #ffffff;
 }
 
 .priority-bar {
@@ -860,9 +936,11 @@
 
 .priority-value {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0.4rem;
     line-height: 1.2;
+    white-space: nowrap;
 }
 
 .priority-value strong {

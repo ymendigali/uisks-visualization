@@ -57,7 +57,8 @@ export type PublicationsHeatmap = {
 
 export type PublicationsDistributions = {
   scopusWos: { scopus: number; wos: number };
-  priorities: Array<{ priority: string; value: number }>;
+  // value = publications; short is the abbreviation from the export ("НоЖЗ").
+  priorities: Array<{ priority: string; short: string; value: number; patents: number; implementations: number }>;
   topApplicants: Array<{ name: string; value: number }>;
   patentsVsImplementations: { patents: number; implementations: number };
 };
@@ -296,7 +297,7 @@ export class PublicationService {
 
   async getDistributions(filters: PublicationAnalyticsFilters): Promise<PublicationsDistributions> {
     const items = await this.getAnalyticsItems(filters);
-    const priorities = new Map<string, number>();
+    const priorities = new Map<string, { short: string; value: number; patents: number; implementations: number }>();
     const applicants = new Map<string, number>();
 
     let scopus = 0;
@@ -306,8 +307,13 @@ export class PublicationService {
 
     for (const item of items) {
       const publications = item.domesticPublications + item.foreignPublications;
-      if (item.priority && publications > 0) {
-        priorities.set(item.priority, (priorities.get(item.priority) ?? 0) + publications);
+      if (item.priority && publications + item.patents + item.implementations > 0) {
+        const current = priorities.get(item.priority) ?? { short: "", value: 0, patents: 0, implementations: 0 };
+        current.short ||= item.priorityShort;
+        current.value += publications;
+        current.patents += item.patents;
+        current.implementations += item.implementations;
+        priorities.set(item.priority, current);
       }
       if (item.applicant && publications > 0) {
         applicants.set(item.applicant, (applicants.get(item.applicant) ?? 0) + publications);
@@ -322,7 +328,9 @@ export class PublicationService {
 
     return {
       scopusWos: { scopus, wos },
-      priorities: toSorted(priorities).map(([priority, value]) => ({ priority, value })),
+      priorities: Array.from(priorities.entries())
+        .sort((a, b) => b[1].value - a[1].value)
+        .map(([priority, totals]) => ({ priority, ...totals })),
       topApplicants: toSorted(applicants)
         .slice(0, 5)
         .map(([name, value]) => ({ name, value })),
