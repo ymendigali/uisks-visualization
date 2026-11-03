@@ -14,6 +14,8 @@ import type { DashboardFilterOptions, DashboardRegionSummary, DashboardSummary }
 import PageLoader from '../components/PageLoader/PageLoader';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
+import HeatMapLegend from '../components/HeatMapLegend/HeatMapLegend';
+import { buildHeatClasses, HEAT_MAP_RAMP } from '../utils/heatClasses';
 import { joinMultiValue } from '../utils/multiValue';
 import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
@@ -23,9 +25,6 @@ import { translatePriority } from '../utils/dataTranslations';
 type HeatMetric = 'projects' | 'publications' | 'employees' | 'finances';
 
 const HEAT_METRICS: HeatMetric[] = ['projects', 'publications', 'employees', 'finances'];
-
-// Sequential ramp, light → dark for low → high values.
-const HEAT_MAP_RAMP = ['#dbeafe', '#93c5fd', '#60a5fa', '#2563eb', '#1e3a8a'];
 
 const regionMetricValue = (item: DashboardRegionSummary, metric: HeatMetric): number => {
   switch (metric) {
@@ -143,23 +142,7 @@ const HomePage: React.FC = () => {
     return values;
   }, [heatMetric, regionBreakdown]);
 
-  // Quantile classes: values are very skewed (Almaty and Astana ≫ the rest), a linear scale
-  // would paint almost every region the same.
-  const heatClasses = useMemo(() => {
-    const values = [...regionValues.values()].filter((value) => value > 0).sort((a, b) => a - b);
-    if (values.length === 0) {
-      return null;
-    }
-    const breaks = [1, 2, 3, 4].map((k) => values[Math.floor((k * values.length) / HEAT_MAP_RAMP.length)]);
-    const classOf = (value: number) => breaks.filter((limit) => value >= limit).length;
-    // Legend steps: only the classes some region falls into, with their actual min–max
-    // (with few regions several classes are empty or collapse into one value).
-    const steps = HEAT_MAP_RAMP.map((color, index) => {
-      const inClass = values.filter((value) => classOf(value) === index);
-      return inClass.length ? { color, from: inClass[0], to: inClass[inClass.length - 1] } : null;
-    }).filter((step): step is { color: string; from: number; to: number } => step !== null);
-    return { classOf, steps };
-  }, [regionValues]);
+  const heatClasses = useMemo(() => buildHeatClasses(regionValues.values()), [regionValues]);
 
   // Finances are in billions: small regional sums (0.04) need two decimals to not show as 0.
   const formatHeatNumber = (value: number): string =>
@@ -432,28 +415,12 @@ const HomePage: React.FC = () => {
                 ))}
               </div>
 
-              <div className="map-heat-legend">
-                <span className="map-heat-legend-title">
-                  {t('home_heatmap_legend', { metric: heatMetricLabels[heatMetric] })}
-                  {heatMetric === 'finances' ? `, ${t('unit_mlrd_tg')}` : ''}
-                </span>
-                {heatClasses ? (
-                  <div className="map-heat-legend-scale">
-                    {heatClasses.steps.map((step) => (
-                      <div key={step.color} className="map-heat-legend-step">
-                        <span className="map-heat-legend-swatch" style={{ background: step.color }} />
-                        <span>
-                          {step.from === step.to
-                            ? formatHeatNumber(step.from)
-                            : `${formatHeatNumber(step.from)}–${formatHeatNumber(step.to)}`}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="map-heat-legend-empty">{t('home_heatmap_no_data')}</span>
-                )}
-              </div>
+              <HeatMapLegend
+                title={`${t('home_heatmap_legend', { metric: heatMetricLabels[heatMetric] })}${heatMetric === 'finances' ? `, ${t('unit_mlrd_tg')}` : ''}`}
+                classes={heatClasses}
+                format={formatHeatNumber}
+                emptyLabel={t('home_heatmap_no_data')}
+              />
             </aside>
           </div>
         </div>

@@ -24,6 +24,7 @@ import type {
   PublicationsAnalyticsQuery,
   PublicationsDistributions,
   PublicationsHeatmap,
+  PublicationsRegionItem,
   PublicationsSummary,
   PublicationsTimeseriesItem,
   UserRole,
@@ -371,6 +372,10 @@ export const publicationsApi = {
       withQuery('/api/publications/timeseries', { ...query }),
       { signal },
     );
+  },
+
+  regions(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {
+    return apiRequest<{ items: PublicationsRegionItem[] }>(withQuery('/api/publications/regions', { ...query }), { signal });
   },
 
   heatmap(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {

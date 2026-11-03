@@ -47,6 +47,10 @@ export type PublicationsTimeseriesItem = {
   implementations: number;
 };
 
+// Results per region for the map heat map: every filter applies except the region itself,
+// so all regions keep their values while one of them is selected.
+export type PublicationsRegionItem = { region: string; publications: number; patents: number; implementations: number };
+
 // Results per year and priority for the heat map; the figures are spread across project years
 // the same way as in the timeseries.
 export type PublicationsHeatmap = {
@@ -249,6 +253,22 @@ export class PublicationService {
           implementations: round2(value.implementations)
         }))
     };
+  }
+
+  async getRegions(filters: PublicationAnalyticsFilters): Promise<{ items: PublicationsRegionItem[] }> {
+    const items = await this.getAnalyticsItems({ ...filters, region: undefined });
+    const regions = new Map<string, PublicationsRegionItem>();
+    for (const item of items) {
+      if (!item.region) {
+        continue;
+      }
+      const current = regions.get(item.region) ?? { region: item.region, publications: 0, patents: 0, implementations: 0 };
+      current.publications += item.domesticPublications + item.foreignPublications;
+      current.patents += item.patents;
+      current.implementations += item.implementations;
+      regions.set(item.region, current);
+    }
+    return { items: Array.from(regions.values()).sort((a, b) => b.publications - a.publications) };
   }
 
   async getHeatmap(filters: PublicationAnalyticsFilters): Promise<PublicationsHeatmap> {

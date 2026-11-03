@@ -381,6 +381,14 @@ export interface PublicationsTimeseriesItem {
   implementations: number;
 }
 
+// Results per region for the map heat map (all filters except the region itself).
+export interface PublicationsRegionItem {
+  region: string;
+  publications: number;
+  patents: number;
+  implementations: number;
+}
+
 // Results per year and priority for the heat map (figures spread across project years).
 export interface PublicationsHeatmap {
   years: number[];

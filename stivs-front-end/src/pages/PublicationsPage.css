@@ -242,6 +242,33 @@
     font-size: 0.85rem;
 }
 
+.publications-map-switch {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.35);
+    border: 1px solid rgba(148, 197, 253, 0.25);
+}
+
+.publications-map-switch button {
+    border: none;
+    background: transparent;
+    padding: 0.4rem 0.95rem;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: rgba(226, 232, 240, 0.85);
+    cursor: pointer;
+}
+
+.publications-map-switch button.is-active {
+    background: #f8fafc;
+    color: #1e3a8a;
+}
+
 .publications-map-wrapper {
     border-radius: 26px;
     padding: 1.75rem;
@@ -458,6 +485,12 @@
 
 .publications-chart-card:not(.chart-span-2) .chart-body {
     height: 280px;
+}
+
+/* Publication dynamics: a low, wide strip that still keeps every year and both series. */
+.publications-chart-card .chart-body.chart-body--compact {
+    height: clamp(170px, 18vw, 230px);
+    margin-top: 0.5rem;
 }
 
 /* --- Топ заявителей --- */
@@ -885,39 +918,6 @@
 .priority-name:focus-visible .priority-name-tooltip {
     opacity: 1;
     visibility: visible;
-}
-
-.priority-header-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-}
-
-.priority-names-switch {
-    display: inline-flex;
-    gap: 0.2rem;
-    padding: 0.2rem;
-    border-radius: 999px;
-    background: #f1f5f9;
-}
-
-.priority-names-switch button {
-    border: none;
-    background: transparent;
-    padding: 0.3rem 0.8rem;
-    border-radius: 999px;
-    font-family: inherit;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #475569;
-    cursor: pointer;
-}
-
-.priority-names-switch button.is-active {
-    background: #2563eb;
-    color: #ffffff;
 }
 
 .priority-bar {

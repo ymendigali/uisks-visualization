@@ -16,6 +16,9 @@ import {
   type ChartOptions,
 } from 'chart.js';
 import KazakhstanMap from '../components/Home/KazakhstanMap';
+import HeatMapLegend from '../components/HeatMapLegend/HeatMapLegend';
+import { buildHeatClasses, HEAT_MAP_RAMP } from '../utils/heatClasses';
+import { mapRegionToId } from '../api/services';
 import { useLocalRegionSelection } from '../hooks/useLocalRegionSelection';
 import type { RegionId } from '../context/RegionContext';
 import { formatNumber } from '../utils/metrics';
@@ -50,6 +53,10 @@ ChartJS.register(
 const SHOW_CITESCORE_AND_QUARTILES = false;
 
 const DEFAULT_YEAR_RANGE = { min: 2023, max: 2028 } as const;
+
+// Indicators the region heat map can be coloured by.
+type RegionMetric = 'publications' | 'patents' | 'implementations';
+const REGION_METRICS: RegionMetric[] = ['publications', 'patents', 'implementations'];
 
 interface FilterState {
   startYear: number | null;
@@ -167,7 +174,7 @@ const PublicationsPage: React.FC = () => {
   const { selectedRegion, selectedRegionId, setSelectedRegionId, regions } = useLocalRegionSelection();
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
   // Priority chart labels: abbreviations by default, full official names on demand.
-  const [priorityNames, setPriorityNames] = useState<'short' | 'full'>('short');
+  const [regionMetric, setRegionMetric] = useState<RegionMetric>('publications');
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const { level, can } = useAccess();
@@ -284,6 +291,34 @@ const PublicationsPage: React.FC = () => {
   );
 
 
+  // Value of the selected indicator per map region; several backend spellings can map to one region.
+  const regionValues = useMemo(() => {
+    const values = new Map<string, number>();
+    for (const item of data?.regions ?? []) {
+      const regionId = mapRegionToId(item.region);
+      if (regionId !== 'national') {
+        values.set(regionId, (values.get(regionId) ?? 0) + item[regionMetric]);
+      }
+    }
+    return values;
+  }, [data?.regions, regionMetric]);
+  const regionHeatClasses = useMemo(() => buildHeatClasses(regionValues.values()), [regionValues]);
+  const regionMetricLabel = (metric: RegionMetric) => t(`publications_heatmap_metric_${metric}`);
+
+  const getRegionFill = (regionId: string): string | undefined => {
+    const value = regionValues.get(regionId);
+    return value && regionHeatClasses ? HEAT_MAP_RAMP[regionHeatClasses.classOf(value)] : undefined;
+  };
+
+  const getRegionTooltip = (regionId: string): string | undefined => {
+    const region = regions.find((item) => item.id === regionId);
+    if (!region) {
+      return undefined;
+    }
+    const value = regionValues.get(regionId) ?? 0;
+    return `${region.name}: ${value > 0 ? `${regionMetricLabel(regionMetric)} — ${formatNumber(value)}` : t('home_heatmap_no_data')}`;
+  };
+
   const summary = data?.summary ?? emptySummary;
   const timeseries = useMemo(() => data?.timeseries ?? [], [data?.timeseries]);
   const timeseriesLabels = useMemo(() => timeseries.map((item) => String(item.year)), [timeseries]);
@@ -315,11 +350,19 @@ const PublicationsPage: React.FC = () => {
     () => ({
       responsive: true,
       maintainAspectRatio: false,
+      // Hovering anywhere over a year shows both series and their sum for that year.
+      interaction: { mode: 'index', intersect: false },
       plugins: {
-        legend: { position: 'bottom' },
+        legend: {
+          position: 'top',
+          align: 'end',
+          labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', font: { size: 11 } },
+        },
         tooltip: {
           callbacks: {
             label: (context) => `${context.dataset.label}: ${formatNumber(Math.round(Number(context.raw)))}`,
+            footer: (items) =>
+              `${t('publications_chart_total')}: ${formatNumber(Math.round(items.reduce((sum, item) => sum + Number(item.raw), 0)))}`,
           },
         },
       },
@@ -327,18 +370,21 @@ const PublicationsPage: React.FC = () => {
         x: {
           stacked: true,
           grid: { display: false },
+          ticks: { font: { size: 11 } },
         },
         y: {
           stacked: true,
           beginAtZero: true,
           grid: { color: 'rgba(226,232,240,0.6)', drawBorder: false },
           ticks: {
+            maxTicksLimit: 5,
+            font: { size: 11 },
             callback: (value) => formatNumber(Number(value)),
           },
         },
       },
     }),
-    [],
+    [t],
   );
 
   const priorityPerformance = useMemo(
@@ -550,9 +596,33 @@ const PublicationsPage: React.FC = () => {
             </div>
             <small>{t('publications_map_hint')}</small>
           </header>
-          <div className="publications-map-wrapper">
-            <KazakhstanMap selectedRegionId={selectedRegionId} onRegionSelect={handleMapSelect} />
+          <div className="publications-map-switch" role="group" aria-label={t('publications_heatmap_switch_label')}>
+            {REGION_METRICS.map((metric) => (
+              <button
+                key={metric}
+                type="button"
+                className={regionMetric === metric ? 'is-active' : undefined}
+                aria-pressed={regionMetric === metric}
+                onClick={() => setRegionMetric(metric)}
+              >
+                {regionMetricLabel(metric)}
+              </button>
+            ))}
           </div>
+          <div className="publications-map-wrapper">
+            <KazakhstanMap
+              selectedRegionId={selectedRegionId}
+              onRegionSelect={handleMapSelect}
+              getRegionFill={getRegionFill}
+              getRegionTooltip={getRegionTooltip}
+            />
+          </div>
+          <HeatMapLegend
+            title={t('home_heatmap_legend', { metric: regionMetricLabel(regionMetric) })}
+            classes={regionHeatClasses}
+            format={(value) => formatNumber(value)}
+            emptyLabel={t('home_heatmap_no_data')}
+          />
         </article>
 
         <article className="publications-filters-panel">
@@ -668,7 +738,7 @@ const PublicationsPage: React.FC = () => {
             <h3>{t('publications_chart_dynamics')}</h3>
             <p>{t('publications_chart_dynamics_subtitle')}</p>
           </header>
-          <div className="chart-body">
+          <div className="chart-body chart-body--compact">
             <DownloadableChart dataset="publications-dynamics">
               <Bar data={publicationDynamicsData} options={publicationDynamicsOptions} />
             </DownloadableChart>
@@ -745,22 +815,7 @@ const PublicationsPage: React.FC = () => {
       <section className="publications-chart-grid">
         <article className="publications-chart-card chart-span-2">
           <header>
-            <div className="priority-header-row">
-              <h3>{t('publications_chart_priority_subtitle')}</h3>
-              <div className="priority-names-switch" role="group" aria-label={t('publications_priority_names_label')}>
-                {(['short', 'full'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={priorityNames === mode ? 'is-active' : undefined}
-                    aria-pressed={priorityNames === mode}
-                    onClick={() => setPriorityNames(mode)}
-                  >
-                    {t(`publications_priority_names_${mode}`)}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <h3>{t('publications_chart_priority_subtitle')}</h3>
             <p>{t('publications_chart_priority_hint')}</p>
           </header>
           {priorityRows.length === 0 ? (
@@ -771,7 +826,7 @@ const PublicationsPage: React.FC = () => {
                 <li key={row.label} className="priority-row">
                   <span className="priority-rank">{index + 1}</span>
                   <span className="priority-name" tabIndex={0} aria-label={row.label}>
-                    <span className="priority-name-text">{priorityNames === 'short' ? row.short : row.label}</span>
+                    <span className="priority-name-text">{row.short}</span>
                     <span className="priority-name-tooltip" role="tooltip">
                       {row.label}
                     </span>

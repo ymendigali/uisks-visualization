@@ -1,0 +1,39 @@
+/* Legend of the region heat maps; drawn on the dark map panels. */
+.map-heat-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 1.25rem;
+}
+
+.map-heat-legend-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.map-heat-legend-scale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.map-heat-legend-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: rgba(226, 232, 240, 0.75);
+  overflow-wrap: anywhere;
+}
+
+.map-heat-legend-swatch {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.map-heat-legend-empty {
+  font-size: 0.8rem;
+  color: rgba(226, 232, 240, 0.7);
+}
