@@ -12,25 +12,25 @@ type TeamMember = {
 
 const developerTeam: TeamMember[] = [
   {
-    name: 'Алия Ержанова',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_frontend_lead',
     focusKey: 'team_focus_frontend_lead',
     stack: ['React', 'TypeScript', 'Vite'],
   },
   {
-    name: 'Марат Садыков',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_data_viz',
     focusKey: 'team_focus_data_viz',
     stack: ['D3.js', 'Mapbox', 'Chart.js'],
   },
   {
-    name: 'Ольга Полякова',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_fullstack',
     focusKey: 'team_focus_fullstack',
     stack: ['Node.js', 'Auth', 'CI/CD'],
   },
   {
-    name: 'Дина Мырзагалиева',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_ux_researcher',
     focusKey: 'team_focus_ux_researcher',
     stack: ['UX Labs', 'Interviews', 'i18n'],
@@ -39,25 +39,25 @@ const developerTeam: TeamMember[] = [
 
 const leadershipTeam: TeamMember[] = [
   {
-    name: 'Санжар Омаров',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_product_manager',
     focusKey: 'team_focus_product_manager',
     stack: ['Roadmap', 'Analytics', 'Stakeholders'],
   },
   {
-    name: 'Айгуль Касым',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_operations_lead',
     focusKey: 'team_focus_operations_lead',
     stack: ['Rollout', 'Training', 'SLA'],
   },
   {
-    name: 'Карина Абдуллина',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_data_manager',
     focusKey: 'team_focus_data_manager',
     stack: ['ETL', 'Data QA', 'Governance'],
   },
   {
-    name: 'Ермек Жан',
+    name: 'Мендигали Ерсултан',
     roleKey: 'team_role_customer_success',
     focusKey: 'team_focus_customer_success',
     stack: ['Feedback', 'Workshops', 'Support'],
