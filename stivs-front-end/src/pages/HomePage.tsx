@@ -14,6 +14,7 @@ import type { DashboardFilterOptions, DashboardRegionSummary, DashboardSummary }
 import PageLoader from '../components/PageLoader/PageLoader';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
+import AnimatedValue from '../components/AnimatedValue/AnimatedValue';
 import HeatMapLegend from '../components/HeatMapLegend/HeatMapLegend';
 import { buildHeatClasses, HEAT_MAP_RAMP } from '../utils/heatClasses';
 import { joinMultiValue } from '../utils/multiValue';
@@ -410,7 +411,7 @@ const HomePage: React.FC = () => {
                     onClick={() => setHeatMetric(item.metric)}
                   >
                     <span className="map-info-item-label">{item.label}</span>
-                    <span className="map-info-item-value">{item.value}</span>
+                    <span className="map-info-item-value"><AnimatedValue value={item.value} /></span>
                   </button>
                 ))}
               </div>
@@ -445,13 +446,13 @@ const HomePage: React.FC = () => {
                 <div className="stat-content">
                   <h3>{stat.title}</h3>
                   <div className="stat-main">
-                    <span className="stat-value">{stat.value}</span>
+                    <span className="stat-value"><AnimatedValue value={stat.value} /></span>
                     <span className="stat-unit">{stat.unit}</span>
                   </div>
                   <div className="stat-items">
                     {stat.details.map((detail) => (
                       <div key={detail.label} className="stat-item">
-                        <span className="stat-item-value">{detail.value}</span>
+                        <span className="stat-item-value"><AnimatedValue value={detail.value} /></span>
                         <span className="stat-item-label">{detail.label}</span>
                       </div>
                     ))}

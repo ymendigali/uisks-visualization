@@ -30,6 +30,7 @@ import PageLoader from '../components/PageLoader/PageLoader';
 import DownloadableChart from '../components/Access/DownloadableChart';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
+import AnimatedValue from '../components/AnimatedValue/AnimatedValue';
 import { useAccess } from '../context/AccessContext';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import ResultsHeatmap from '../components/ResultsHeatmap/ResultsHeatmap';
@@ -581,7 +582,7 @@ const PublicationsPage: React.FC = () => {
               style={{ '--accent': card.accent } as CSSVars}
             >
               <span>{card.label}</span>
-              <strong>{card.value}</strong>
+              <strong><AnimatedValue value={card.value} /></strong>
             </article>
           ))}
         </div>

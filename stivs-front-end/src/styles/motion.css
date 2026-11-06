@@ -1,0 +1,157 @@
+/* Site-wide motion: page entrance, living header, hover feedback. Purely visual, no layout changes. */
+
+@keyframes page-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes header-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes soft-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(147, 197, 253, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(147, 197, 253, 0);
+  }
+}
+
+/* Blocks of every page rise in one after another when a section opens. */
+.page-transition > * > * {
+  animation: page-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-transition > * > *:nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.page-transition > * > *:nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+.page-transition > * > *:nth-child(4) {
+  animation-delay: 0.21s;
+}
+
+.page-transition > * > *:nth-child(n + 5) {
+  animation-delay: 0.28s;
+}
+
+/* Header: the gradient slowly drifts, the active section gets an underline that grows in. */
+.layout .header {
+  background: linear-gradient(120deg, #0c224f, #1e3a8a, #2563eb, #1e40af, #0c224f);
+  background-size: 300% 300%;
+  animation: header-flow 18s ease-in-out infinite;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0.8rem;
+  right: 0.8rem;
+  bottom: 0.18rem;
+  height: 2px;
+  border-radius: 2px;
+  background: #93c5fd;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.25s ease;
+}
+
+.nav-link:hover::after,
+.nav-link.active::after {
+  transform: scaleX(1);
+}
+
+/* Cards and panels lift slightly under the cursor. */
+.page-transition .publications-chart-card,
+.page-transition .publications-stat-card,
+.page-transition .finances-chart-card,
+.page-transition .finances-highlight-card,
+.page-transition .metrics-kpi-card,
+.page-transition .metrics-index-card,
+.page-transition .reg-card,
+.page-transition .team-card,
+.page-transition .team-value-card,
+.page-transition .admin-metric-card {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.page-transition .publications-stat-card:hover,
+.page-transition .finances-highlight-card:hover,
+.page-transition .metrics-kpi-card:hover,
+.page-transition .metrics-index-card:hover,
+.page-transition .reg-card:hover,
+.page-transition .team-card:hover,
+.page-transition .team-value-card:hover,
+.page-transition .admin-metric-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 22px 44px rgba(37, 99, 235, 0.16);
+}
+
+.page-transition .publications-chart-card:hover,
+.page-transition .finances-chart-card:hover {
+  box-shadow: 0 22px 48px rgba(37, 99, 235, 0.14);
+}
+
+/* Home: the selected heat map indicator pulses gently, values react to the cursor. */
+.map-info .map-info-item {
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.map-info .map-info-item:hover {
+  transform: translateY(-2px);
+}
+
+.map-info .map-info-item.is-active {
+  animation: soft-glow 2.4s ease-in-out infinite;
+}
+
+.map-info-item-value,
+.stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-card .stat-icon {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.stat-card:hover .stat-icon {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+/* Heat map colours fade when the indicator or filters change. */
+.map-svg .region-shape {
+  transition: fill 0.45s ease, transform 0.2s ease, stroke 0.2s ease, filter 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition > * > *,
+  .layout .header,
+  .map-info .map-info-item.is-active {
+    animation: none;
+  }
+
+  .nav-link::after,
+  .map-svg .region-shape,
+  .stat-card .stat-icon {
+    transition: none;
+  }
+}

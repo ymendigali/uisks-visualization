@@ -31,6 +31,7 @@ import SearchableSelect from '../components/SearchableSelect/SearchableSelect';
 import MultiSelect from '../components/MultiSelect/MultiSelect';
 import { joinMultiValue } from '../utils/multiValue';
 import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
+import AnimatedValue from '../components/AnimatedValue/AnimatedValue';
 
 ChartJS.register(
   CategoryScale,
@@ -1613,7 +1614,7 @@ const FinancesPage: React.FC = () => {
               </span>
               <div className="finances-highlight-content">
                 <span className="finances-highlight-label">{card.title}</span>
-                <span className="finances-highlight-value">{card.value}</span>
+                <span className="finances-highlight-value"><AnimatedValue value={card.value} /></span>
               </div>
             </article>
           );
