@@ -18,6 +18,7 @@ import Pagination from '../components/Pagination/Pagination';
 import DualScroll from '../components/DualScroll/DualScroll';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import { translateDegree, translateGender } from '../utils/dataTranslations';
+import Select from '../components/Select/Select';
 
 // --- 1. Типы данных и мок-данные ---
 // Значения этих полей приходят с backend как произвольные строки (реальные данные из БД),
@@ -875,7 +876,7 @@ const EmployeesPage: React.FC = () => {
                   {t('filter_label_citizenship')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.citizenship}</span>
                 </label>
-                <select
+                <Select
                   id="citizenship-filter"
                   value={filters.citizenship}
                   onChange={(e) => handleFilterChange('citizenship', e.target.value as CitizenshipType)}
@@ -891,7 +892,7 @@ const EmployeesPage: React.FC = () => {
                       {citizenshipCountByValue.get(citizenshipOption) !== undefined ? ` (${citizenshipCountByValue.get(citizenshipOption)})` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="employees-filter-item">
@@ -899,7 +900,7 @@ const EmployeesPage: React.FC = () => {
                   {t('employee_col_region')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.region}</span>
                 </label>
-                <select
+                <Select
                   id="regionId"
                   value={filters.regionId}
                   onChange={(e) => handleFilterChange('regionId', e.target.value as RegionId | 'all')}
@@ -910,7 +911,7 @@ const EmployeesPage: React.FC = () => {
                       {region.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </div>
@@ -923,7 +924,7 @@ const EmployeesPage: React.FC = () => {
                   {t('filter_label_degree')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.degree}</span>
                 </label>
-                <select
+                <Select
                   id="degree-filter"
                   value={filters.degree}
                   onChange={(e) => handleFilterChange('degree', e.target.value as DegreeType)}
@@ -935,7 +936,7 @@ const EmployeesPage: React.FC = () => {
                       {degreeCountByValue.get(degreeOption) !== undefined ? ` (${degreeCountByValue.get(degreeOption)})` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="employees-filter-item">
@@ -943,7 +944,7 @@ const EmployeesPage: React.FC = () => {
                   {t('filter_label_project_role')}
                   <span className="employees-filter-badge">доступно {employeesAvailableCounts.projectRole}</span>
                 </label>
-                <select
+                <Select
                   id="project-role-filter"
                   value={filters.projectRole}
                   onChange={(e) => handleFilterChange('projectRole', e.target.value)}
@@ -955,7 +956,7 @@ const EmployeesPage: React.FC = () => {
                       {projectRoleCountByValue.get(role) !== undefined ? ` (${projectRoleCountByValue.get(role)})` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </div>
@@ -1050,7 +1051,7 @@ const EmployeesPage: React.FC = () => {
                 {t('filter_label_hindex')}
                 <span className="employees-filter-badge">доступно {employeesAvailableCounts.hIndex}</span>
               </label>
-              <select
+              <Select
                 id="h-index-filter"
                 value={filters.hIndexGroup}
                 onChange={(e) => handleFilterChange('hIndexGroup', e.target.value as HIndexGroup)}
@@ -1062,7 +1063,7 @@ const EmployeesPage: React.FC = () => {
                     {hIndexGroupCountByValue.get(hIndexGroupOption) !== undefined ? ` (${hIndexGroupCountByValue.get(hIndexGroupOption)})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           */}
@@ -1082,7 +1083,7 @@ const EmployeesPage: React.FC = () => {
             {!can('view_full') && <PreviewNotice total={pageMeta.total} />}
             <div className="employees-sort-bar">
               <label htmlFor="employees-sort">{t('employees_sort_label')}</label>
-              <select
+              <Select
                 id="employees-sort"
                 value={appliedFilters.sort}
                 onChange={(event) => handleServerSortChange(event.target.value as EmployeeSort)}
@@ -1091,7 +1092,7 @@ const EmployeesPage: React.FC = () => {
                 <option value="hindex_asc">{t('employees_sort_hindex_asc')}</option>
                 <option value="name_asc">{t('employees_sort_name_asc')}</option>
                 <option value="name_desc">{t('employees_sort_name_desc')}</option>
-              </select>
+              </Select>
             </div>
             <DualScroll className="employee-table-container">
               <table className="employee-table" style={{ minWidth: activeColumns.length * EMPLOYEE_COLUMN_MIN_WIDTH }}>

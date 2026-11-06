@@ -21,6 +21,7 @@ import { joinMultiValue } from '../utils/multiValue';
 import PreviewNotice from '../components/Access/PreviewNotice';
 import { useAccess } from '../context/AccessContext';
 import { translatePriority } from '../utils/dataTranslations';
+import Select from '../components/Select/Select';
 
 // Indicators the home heat map can be colored by (spec: four switchable indicators).
 type HeatMetric = 'projects' | 'publications' | 'employees' | 'finances';
@@ -324,7 +325,7 @@ const HomePage: React.FC = () => {
           <section className="home-filter-bar" aria-label={t('map_overview_title')}>
             <div className="home-filter-group">
               <label htmlFor="home-filter-region">{t('map_overview_title')}</label>
-              <select
+              <Select
                 id="home-filter-region"
                 className="home-filter-select"
                 value={selectedRegionId}
@@ -336,7 +337,7 @@ const HomePage: React.FC = () => {
                     {region.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="home-filter-group">

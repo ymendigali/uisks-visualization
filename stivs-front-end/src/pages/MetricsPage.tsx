@@ -28,6 +28,7 @@ import {
 } from '../data/scienceMetrics';
 import { formatNumber } from '../utils/metrics';
 import './MetricsPage.css';
+import Select from '../components/Select/Select';
 
 ChartJS.register(LinearScale, PointElement, Tooltip, Legend);
 
@@ -613,13 +614,13 @@ const MetricsPage: React.FC = () => {
           <div className="metrics-year-select">
             <Calendar size={16} className="metrics-year-select-icon" />
             <label htmlFor="metrics-year-select">{t('metrics_year_filter_label')}</label>
-            <select id="metrics-year-select" value={selectedYear} onChange={handleYearChange}>
+            <Select id="metrics-year-select" value={selectedYear} onChange={handleYearChange}>
               {yearOptions.map((year) => (
                 <option key={year} value={year}>
                   {year}
                 </option>
               ))}
-            </select>
+            </Select>
             <ChevronDown size={14} className="metrics-year-select-chevron" aria-hidden="true" />
           </div>
           <button

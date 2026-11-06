@@ -18,6 +18,7 @@ import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import DualScroll from '../components/DualScroll/DualScroll';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import { translatePriority, translateProjectTitle } from '../utils/dataTranslations';
+import Select from '../components/Select/Select';
 
 type ProjectStatus = 'active' | 'completed' | 'suspended' | 'draft';
 type TrlLevel = 3 | 4 | 5 | 6 | 7 | 8 | 9;
@@ -878,7 +879,7 @@ const ProjectsPage: React.FC = () => {
 					<div className="projects-filter-block">
 						<div className="projects-filter-title">{t('projects_filter_region_title')}</div>
 						<div className="projects-filter-item">
-							<select
+							<Select
 								id="projects-region"
 								value={selectedRegionId}
 								onChange={(event) => setSelectedRegionId(event.target.value as RegionId)}
@@ -889,7 +890,7 @@ const ProjectsPage: React.FC = () => {
 										{region.name}
 									</option>
 								))}
-							</select>
+							</Select>
 						</div>
 					</div>
 
@@ -1056,7 +1057,7 @@ const ProjectsPage: React.FC = () => {
 									{t('projects_label_status')}
 									<span className="projects-filter-badge">доступно {projectAvailableCounts.status}</span>
 								</label>
-								<select
+								<Select
 									id="filter-status"
 									value={filters.status}
 									onChange={(event) => handleFilterChange('status', event.target.value)}
@@ -1066,7 +1067,7 @@ const ProjectsPage: React.FC = () => {
 											{status === 'all' ? t('projects_option_all_statuses') : (statusLabels[status] ?? status)}
 										</option>
 									))}
-								</select>
+								</Select>
 							</div>
 
 							{hasRealTrlData && (
@@ -1075,7 +1076,7 @@ const ProjectsPage: React.FC = () => {
 										{t('projects_label_trl')}
 										<span className="projects-filter-badge">доступно {projectAvailableCounts.trl}</span>
 									</label>
-									<select
+									<Select
 										id="filter-trl"
 										value={filters.trl}
 										onChange={(event) => {
@@ -1090,7 +1091,7 @@ const ProjectsPage: React.FC = () => {
 												{option === 'all' ? t('projects_option_all_trl') : `TRL ${option}`}
 											</option>
 										))}
-									</select>
+									</Select>
 								</div>
 							)}
 						</div>
@@ -1111,7 +1112,7 @@ const ProjectsPage: React.FC = () => {
 						{!can('view_full') && <PreviewNotice total={pageMeta.total} />}
 						<div className="projects-sort-bar">
 							<label htmlFor="projects-sort">{t('projects_sort_label')}</label>
-							<select
+							<Select
 								id="projects-sort"
 								value={appliedFilters.sort}
 								onChange={(event) => handleServerSortChange(event.target.value as ProjectSort)}
@@ -1121,7 +1122,7 @@ const ProjectsPage: React.FC = () => {
 										{t(`projects_sort_${option}`)}
 									</option>
 								))}
-							</select>
+							</Select>
 						</div>
 						<DualScroll className="projects-table-wrapper">
 							<table className="projects-table">

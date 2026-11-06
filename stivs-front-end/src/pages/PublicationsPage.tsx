@@ -35,6 +35,7 @@ import { useAccess } from '../context/AccessContext';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import ResultsHeatmap from '../components/ResultsHeatmap/ResultsHeatmap';
 import { fromMultiValues, toMultiValues } from '../utils/multiValue';
+import Select from '../components/Select/Select';
 
 ChartJS.register(
   CategoryScale,
@@ -134,13 +135,13 @@ const filterSelect = (
         <small className="publications-filter-badge">доступно {availableCount}</small>
       ) : null}
     </span>
-    <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
+    <Select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
         </option>
       ))}
-    </select>
+    </Select>
   </label>
 );
 
@@ -713,7 +714,7 @@ const PublicationsPage: React.FC = () => {
                 {t('pub_filter_region')}
                 <small className="publications-filter-badge">доступно {regions.length}</small>
               </span>
-              <select
+              <Select
                 id="filter-region"
                 value={selectedRegionId}
                 onChange={(event) => setSelectedRegionId(event.target.value as RegionId)}
@@ -724,7 +725,7 @@ const PublicationsPage: React.FC = () => {
                     {region.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
 

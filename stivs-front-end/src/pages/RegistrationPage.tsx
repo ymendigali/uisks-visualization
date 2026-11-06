@@ -9,6 +9,7 @@ import { useAccess } from '../context/AccessContext';
 import { KZ_REGIONS, KZ_REGION_NAMES } from '../data/kzRegions';
 import { isValidKzIdentifier } from '../utils/kzIdentifiers';
 import { NcaLayerError, signWithNcaLayer } from '../utils/ncalayer';
+import Select from '../components/Select/Select';
 
 interface FormState {
   bin: string;
@@ -370,28 +371,28 @@ const RegistrationPage: React.FC = () => {
                 <div className="reg-grid">
                   <label className={`reg-field${errorOf('region') ? ' reg-field--error' : ''}`}>
                     <span className="reg-label">Регион</span>
-                    <select value={form.region} onChange={(event) => update('region', event.target.value)} onBlur={() => touch('region')}>
+                    <Select value={form.region} onChange={(event) => update('region', event.target.value)} onBlur={() => touch('region')}>
                       <option value="">Выберите регион</option>
                       {KZ_REGION_NAMES.map((name) => (
                         <option key={name} value={name}>
                           {name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     {errorOf('region') && <span className="reg-error">{errorOf('region')}</span>}
                   </label>
                   <label className="reg-field">
                     <span className="reg-label">
                       Город / район <em>необязательно</em>
                     </span>
-                    <select value={form.city} disabled={!form.region} onChange={(event) => update('city', event.target.value)}>
+                    <Select value={form.city} disabled={!form.region} onChange={(event) => update('city', event.target.value)}>
                       <option value="">{form.region ? 'Выберите город/район' : 'Сначала выберите регион'}</option>
                       {cities.map((name) => (
                         <option key={name} value={name}>
                           {name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 </div>
                 <div className="reg-grid reg-grid--address">

@@ -32,6 +32,7 @@ import MultiSelect from '../components/MultiSelect/MultiSelect';
 import { joinMultiValue } from '../utils/multiValue';
 import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
 import AnimatedValue from '../components/AnimatedValue/AnimatedValue';
+import Select from '../components/Select/Select';
 
 ChartJS.register(
   CategoryScale,
@@ -1154,7 +1155,7 @@ const FinancesPage: React.FC = () => {
           <label className="sr-only" htmlFor="finances-region-select">
             {t('finances_select_region_label')}
           </label>
-          <select
+          <Select
             id="finances-region-select"
             value={selectedRegionId}
             onChange={handleRegionChange}
@@ -1166,7 +1167,7 @@ const FinancesPage: React.FC = () => {
                 {region.name}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </header>
 
@@ -1188,7 +1189,7 @@ const FinancesPage: React.FC = () => {
 
         <div className="finances-filter-group">
           <label htmlFor="filter-type">{t('finances_filter_financing_type')}</label>
-          <select
+          <Select
             id="filter-type"
             className="finances-filter-select"
             value={filters.financingType}
@@ -1199,7 +1200,7 @@ const FinancesPage: React.FC = () => {
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="finances-filter-group">
@@ -1257,7 +1258,7 @@ const FinancesPage: React.FC = () => {
 
         <div className="finances-filter-group">
           <label htmlFor="filter-status">{t('finances_filter_status')}</label>
-          <select
+          <Select
             id="filter-status"
             className="finances-filter-select"
             value={filters.status}
@@ -1268,7 +1269,7 @@ const FinancesPage: React.FC = () => {
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
 
         <div className="finances-filter-actions">
@@ -1355,7 +1356,7 @@ const FinancesPage: React.FC = () => {
               <h2>{t('finances_expense_distribution_title')}</h2>
             </header>
             <div className="finances-chip-select-row">
-              <select
+              <Select
                 id="expenses-chart-filter"
                 className="finances-chip-select"
                 value=""
@@ -1370,7 +1371,7 @@ const FinancesPage: React.FC = () => {
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="finances-chip-list" aria-live="polite">
               {selectedExpenseFilters.length ? (
@@ -1465,7 +1466,7 @@ const FinancesPage: React.FC = () => {
               <h2>{t('finances_type_distribution_title')}</h2>
             </header>
             <div className="finances-chip-select-row">
-              <select
+              <Select
                 id="financing-type-chart-filter"
                 className="finances-chip-select"
                 aria-label={t('finances_add_type_label')}
@@ -1481,7 +1482,7 @@ const FinancesPage: React.FC = () => {
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="finances-chip-list" aria-live="polite">
               {selectedFinancingTypeFilters.length ? (

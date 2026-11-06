@@ -1,0 +1,58 @@
+/* Panel of a single-choice Select: a fixed box over the field, so the MultiSelect panel
+   (absolute, under its parent) lands exactly below it wherever the field is. */
+.multi-select.select-popover {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  min-width: 0;
+}
+
+.select-popover .multi-select-panel {
+  pointer-events: auto;
+  min-width: max(100%, 220px);
+}
+
+.select-popover.is-up .multi-select-panel {
+  top: auto;
+  bottom: calc(100% + 0.3rem);
+}
+
+.select-popover .multi-select-list:focus {
+  outline: none;
+}
+
+.select-popover .multi-select-option.is-highlighted {
+  background: rgba(37, 99, 235, 0.1);
+}
+
+.select-popover .multi-select-option:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.select-group-label {
+  padding: 0.45rem 0.5rem 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+/* The field gets the same chevron as MultiSelect (lucide ChevronDown), whatever arrow the page drew. */
+select.app-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.75rem center !important;
+  background-size: 16px 16px !important;
+  padding-right: 2.25rem !important;
+  cursor: pointer;
+}
+
+/* The year picker on the regional profile draws its own white chevron next to the field. */
+.metrics-year-select select.app-select {
+  background-image: none !important;
+  padding-right: 0.1rem !important;
+}
