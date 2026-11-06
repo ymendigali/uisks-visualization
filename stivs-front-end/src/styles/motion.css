@@ -155,3 +155,188 @@
     transition: none;
   }
 }
+
+/* Background: aurora blobs drifting behind the content, over a dot grid that fades out downwards. */
+@keyframes aurora-drift-one {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(12vw, 8vh) scale(1.15);
+  }
+}
+
+@keyframes aurora-drift-two {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1.1);
+  }
+  50% {
+    transform: translate(-10vw, 12vh) scale(0.9);
+  }
+}
+
+@keyframes aurora-drift-three {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(0.95);
+  }
+  50% {
+    transform: translate(6vw, -10vh) scale(1.2);
+  }
+}
+
+.layout {
+  position: relative;
+  isolation: isolate;
+  background-color: #f4f7fd;
+}
+
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(37, 99, 235, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.45) 60%, transparent 100%);
+}
+
+.app-backdrop-blob {
+  position: absolute;
+  width: 46vw;
+  height: 46vw;
+  max-width: 760px;
+  max-height: 760px;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.65;
+  will-change: transform;
+}
+
+.app-backdrop-blob--one {
+  top: -12vw;
+  left: -10vw;
+  background: radial-gradient(circle, #60a5fa, transparent 65%);
+  animation: aurora-drift-one 26s ease-in-out infinite;
+}
+
+.app-backdrop-blob--two {
+  top: 18vh;
+  right: -14vw;
+  background: radial-gradient(circle, #a78bfa, transparent 65%);
+  animation: aurora-drift-two 32s ease-in-out infinite;
+}
+
+.app-backdrop-blob--three {
+  bottom: -18vw;
+  left: 28vw;
+  background: radial-gradient(circle, #22d3ee, transparent 65%);
+  opacity: 0.45;
+  animation: aurora-drift-three 38s ease-in-out infinite;
+}
+
+/* Cursor spotlight: a soft light that follows the pointer across the surface (position set by Layout). */
+.layout .header,
+.home-filter-bar,
+.map-info,
+.stat-card,
+.publications-chart-card,
+.finances-chart-card,
+.publications-filters-panel {
+  position: relative;
+}
+
+.layout .header::before,
+.home-filter-bar::after,
+.map-info::after,
+.stat-card::after,
+.publications-chart-card::after,
+.finances-chart-card::after,
+.publications-filters-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(59, 130, 246, 0.1),
+    transparent 60%
+  );
+}
+
+.layout .header::before,
+.map-info::after {
+  background: radial-gradient(
+    380px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.14),
+    transparent 60%
+  );
+}
+
+.layout .header:hover::before,
+.home-filter-bar:hover::after,
+.map-info:hover::after,
+.stat-card:hover::after,
+.publications-chart-card:hover::after,
+.finances-chart-card:hover::after,
+.publications-filters-panel:hover::after {
+  opacity: 1;
+}
+
+/* The header stays above the page (its menus open over the content); its content above its own light. */
+.layout .header {
+  z-index: 10;
+}
+
+.layout .header > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Thin reading-progress bar at the very top, driven by the page scroll where the browser supports it. */
+.scroll-progress {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  @keyframes scroll-progress-grow {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  .scroll-progress {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 1000;
+    pointer-events: none;
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, #22d3ee, #3b82f6, #a78bfa);
+    animation: scroll-progress-grow linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+/* Clicking a menu item should not leave the browser's focus frame; keyboard focus still shows. */
+.nav-link:focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-backdrop-blob {
+    animation: none;
+  }
+}
