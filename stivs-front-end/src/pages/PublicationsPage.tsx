@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { CircleHelp, Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Bar } from 'react-chartjs-2';
@@ -181,12 +181,6 @@ const PublicationsPage: React.FC = () => {
   const { level, can } = useAccess();
   const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
 
-  const statsScrollRef = useRef<HTMLDivElement | null>(null);
-  const statsDragRef = useRef<{ pointerId: number | null; startX: number; scrollLeft: number }>(
-    { pointerId: null, startX: 0, scrollLeft: 0 },
-  );
-  const [isDraggingStats, setIsDraggingStats] = useState(false);
-
   const [yearBounds, setYearBounds] = useState<{ min: number; max: number }>(DEFAULT_YEAR_RANGE);
   const startYear = filters.startYear ?? yearBounds.min;
   const endYear = filters.endYear ?? yearBounds.max;
@@ -239,49 +233,6 @@ const PublicationsPage: React.FC = () => {
     setFilters(defaultFilters);
     setSelectedRegionId('national');
   };
-  const handleStatsPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const container = statsScrollRef.current;
-    if (!container) {
-      return;
-    }
-    statsDragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      scrollLeft: container.scrollLeft,
-    };
-    container.setPointerCapture(event.pointerId);
-    setIsDraggingStats(true);
-  };
-
-  const handleStatsPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDraggingStats) {
-      return;
-    }
-    const container = statsScrollRef.current;
-    if (!container) {
-      return;
-    }
-    const delta = event.clientX - statsDragRef.current.startX;
-    container.scrollLeft = statsDragRef.current.scrollLeft - delta;
-  };
-
-  const stopStatsDragging = () => {
-    if (!isDraggingStats) {
-      return;
-    }
-    const container = statsScrollRef.current;
-    const pointerId = statsDragRef.current.pointerId;
-    if (container && pointerId !== null) {
-      try {
-        container.releasePointerCapture(pointerId);
-      } catch {
-        /* ignore cleanup errors */
-      }
-    }
-    statsDragRef.current.pointerId = null;
-    setIsDraggingStats(false);
-  };
-
   const handleMapSelect = useCallback(
     (regionId: string) => {
       const typedId = regionId as RegionId;
@@ -565,70 +516,7 @@ const PublicationsPage: React.FC = () => {
         <PageLoader />
       ) : (
       <>
-      <section className="publications-stats-row" aria-label={t('publications_stats_aria')}>
-        <div
-          className={`publications-stats-scroll${isDraggingStats ? ' is-dragging' : ''}`}
-          ref={statsScrollRef}
-          onPointerDown={handleStatsPointerDown}
-          onPointerMove={handleStatsPointerMove}
-          onPointerUp={stopStatsDragging}
-          onPointerCancel={stopStatsDragging}
-          onPointerLeave={stopStatsDragging}
-        >
-          {highlightCards.map((card) => (
-            <article
-              key={card.id}
-              className="publications-stat-card"
-              style={{ '--accent': card.accent } as CSSVars}
-            >
-              <span>{card.label}</span>
-              <strong><AnimatedValue value={card.value} /></strong>
-            </article>
-          ))}
-        </div>
-      </section>
-
       <section className="publications-map-and-filter">
-        <article className="publications-map-panel">
-          <header>
-            <div>
-              <p>{t('publications_map_title')}</p>
-              <h2>{selectedRegion?.name ?? t('republic_kazakhstan')}</h2>
-            </div>
-            <small>{t('publications_map_hint')}</small>
-          </header>
-          <div className="publications-map-switch" role="group" aria-label={t('publications_heatmap_switch_label')}>
-            {REGION_METRICS.map((metric) => (
-              <button
-                key={metric}
-                type="button"
-                className={regionMetric === metric ? 'is-active' : undefined}
-                aria-pressed={regionMetric === metric}
-                onClick={() => setRegionMetric(metric)}
-              >
-                {regionMetricLabel(metric)}
-              </button>
-            ))}
-          </div>
-          <div className="publications-map-wrapper">
-            <KazakhstanMap
-              selectedRegionId={selectedRegionId}
-              onRegionSelect={handleMapSelect}
-              getRegionFill={getRegionFill}
-              getRegionTooltip={getRegionTooltip}
-              // Region abbreviations are not shown; the round city markers stay.
-              showLabels={false}
-              showCityLabels={false}
-            />
-          </div>
-          <HeatMapLegend
-            title={t('home_heatmap_legend', { metric: regionMetricLabel(regionMetric) })}
-            classes={regionHeatClasses}
-            format={(value) => formatNumber(value)}
-            emptyLabel={t('home_heatmap_no_data')}
-          />
-        </article>
-
         <article className="publications-filters-panel">
           <header>
             <h2>{t('publications_filters_title')}</h2>
@@ -735,6 +623,60 @@ const PublicationsPage: React.FC = () => {
             <button type="button" onClick={handleResetFilters}>{t('pub_button_reset_filters')}</button>
           </div>
         </article>
+
+        <article className="publications-map-panel">
+          <header>
+            <div>
+              <p>{t('publications_map_title')}</p>
+              <h2>{selectedRegion?.name ?? t('republic_kazakhstan')}</h2>
+            </div>
+            <small>{t('publications_map_hint')}</small>
+          </header>
+          <div className="publications-map-switch" role="group" aria-label={t('publications_heatmap_switch_label')}>
+            {REGION_METRICS.map((metric) => (
+              <button
+                key={metric}
+                type="button"
+                className={regionMetric === metric ? 'is-active' : undefined}
+                aria-pressed={regionMetric === metric}
+                onClick={() => setRegionMetric(metric)}
+              >
+                {regionMetricLabel(metric)}
+              </button>
+            ))}
+          </div>
+          <div className="publications-map-wrapper">
+            <KazakhstanMap
+              selectedRegionId={selectedRegionId}
+              onRegionSelect={handleMapSelect}
+              getRegionFill={getRegionFill}
+              getRegionTooltip={getRegionTooltip}
+              // Region abbreviations are not shown; the round city markers stay.
+              showLabels={false}
+              showCityLabels={false}
+            />
+          </div>
+          <HeatMapLegend
+            title={t('home_heatmap_legend', { metric: regionMetricLabel(regionMetric) })}
+            classes={regionHeatClasses}
+            format={(value) => formatNumber(value)}
+            emptyLabel={t('home_heatmap_no_data')}
+          />
+        </article>
+
+        {/* Totals sit to the right of the map. */}
+        <aside className="publications-stats-side" aria-label={t('publications_stats_aria')}>
+          {highlightCards.map((card) => (
+            <article
+              key={card.id}
+              className="publications-stat-card"
+              style={{ '--accent': card.accent } as CSSVars}
+            >
+              <span>{card.label}</span>
+              <strong><AnimatedValue value={card.value} /></strong>
+            </article>
+          ))}
+        </aside>
       </section>
       <section className="publications-chart-grid">
         <article className={`publications-chart-card ${SHOW_CITESCORE_AND_QUARTILES ? 'chart-span-2' : 'chart-span-full'}`}>

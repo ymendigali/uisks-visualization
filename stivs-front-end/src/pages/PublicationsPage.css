@@ -104,41 +104,27 @@
 
 /* --- KPI карточки --- */
 
-.publications-stats-row {
-    position: relative;
-    padding-bottom: 0.5rem;
-}
-
-.publications-stats-scroll {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 0.25rem 0.25rem 0.75rem;
-    cursor: grab;
-    -webkit-user-select: none;
-    user-select: none;
-    scrollbar-width: none;
-}
-
-.publications-stats-scroll::-webkit-scrollbar {
-    display: none;
-}
-
-.publications-stats-scroll.is-dragging {
-    cursor: grabbing;
+/* Totals column to the right of the map: two cards per row, four rows. */
+.publications-stats-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 0.75rem;
+    align-content: start;
+    min-width: 0;
 }
 
 .publications-stat-card {
     position: relative;
-    padding: 1.35rem 1.4rem;
-    border-radius: 24px;
+    padding: 1rem 1.05rem;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     background: #fff;
     border: 1px solid rgba(226, 232, 240, 0.95);
     overflow: hidden;
-    min-width: 250px;
-    flex: 0 0 auto;
+    min-width: 0;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -163,7 +149,8 @@
 }
 
 .publications-stat-card span {
-    font-size: 0.8rem;
+    font-size: 0.7rem;
+    line-height: 1.3;
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: #475569;
@@ -172,7 +159,8 @@
 .publications-stat-card strong {
     display: block;
     margin-top: 0.35rem;
-    font-size: 1.75rem;
+    font-size: 1.45rem;
+    white-space: nowrap;
     color: var(--accent, #1d4ed8);
 }
 
@@ -180,9 +168,31 @@
 
 .publications-map-and-filter {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.9fr);
-    gap: 1.5rem;
-    align-items: stretch;
+    /* Filters on the left, the map in the middle, totals on the right. */
+    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) minmax(280px, 330px);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+/* In the narrow left column filters go one under another. */
+.publications-map-and-filter .publications-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Long option texts must not widen the fields beyond the column. */
+.publications-map-and-filter .publications-filter-item,
+.publications-map-and-filter .publications-filter-item select {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.publications-map-and-filter .publications-filter-item select {
+    width: 100%;
+    text-overflow: ellipsis;
+}
+
+.publications-filters-panel {
+    min-width: 0;
 }
 
 .publications-filters-panel,
@@ -542,9 +552,25 @@
 
 /* --- Адаптивность --- */
 
+/* Medium screens: filters and map side by side, totals in one row of four under them. */
+@media (max-width: 1360px) {
+    .publications-map-and-filter {
+        grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+    }
+
+    .publications-stats-side {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 1100px) {
     .publications-map-and-filter {
         grid-template-columns: 1fr;
+    }
+
+    .publications-stats-side {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .chart-span-2 {
