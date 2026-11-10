@@ -118,7 +118,7 @@ const RegistrationPage: React.FC = () => {
   const [submitState, setSubmitState] = useState<'idle' | 'signing' | 'submitting'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
   const [orgLookup, setOrgLookup] = useState<'idle' | 'loading' | 'found' | 'new'>('idle');
-  const [registered, setRegistered] = useState<{ signed: boolean; type: AccountType } | null>(null);
+  const [registered, setRegistered] = useState<{ type: AccountType } | null>(null);
 
   const isLegal = accountType === 'LEGAL_ENTITY';
   const errors = useMemo(() => validate(form, accountType), [form, accountType]);
@@ -192,7 +192,8 @@ const RegistrationPage: React.FC = () => {
       : {}),
   });
 
-  const submit = async (withEcp: boolean) => {
+  // Registration is signed with an ECP only (spec: registration and access).
+  const submit = async () => {
     setFormError(null);
     if (Object.keys(errors).length > 0) {
       setTouched(Object.fromEntries(Object.keys(form).map((key) => [key, true])));
@@ -201,24 +202,22 @@ const RegistrationPage: React.FC = () => {
     }
     const payload = buildPayload();
     try {
-      if (withEcp) {
-        setSubmitState('signing');
-        // The signed document: the registration data plus time, so a signature can't be replayed.
-        const signedData = JSON.stringify({
-          purpose: 'ЕИСНК: регистрация учётной записи',
-          accountType,
-          email: payload.email,
-          bin: payload.organization?.bin,
-          fullName: [payload.lastName, payload.firstName, payload.middleName].filter(Boolean).join(' '),
-          signedAt: new Date().toISOString(),
-        });
-        const signature = await signWithNcaLayer(signedData, accountType);
-        payload.ecp = { signature, signedData };
-      }
+      setSubmitState('signing');
+      // The signed document: the registration data plus time, so a signature can't be replayed.
+      const signedData = JSON.stringify({
+        purpose: 'ЕИСНК: регистрация учётной записи',
+        accountType,
+        email: payload.email,
+        bin: payload.organization?.bin,
+        fullName: [payload.lastName, payload.firstName, payload.middleName].filter(Boolean).join(' '),
+        signedAt: new Date().toISOString(),
+      });
+      const signature = await signWithNcaLayer(signedData, accountType);
+      payload.ecp = { signature, signedData };
       setSubmitState('submitting');
       const response = await authApi.register(payload);
       await signIn(response);
-      setRegistered({ signed: withEcp, type: accountType });
+      setRegistered({ type: accountType });
     } catch (error) {
       if (error instanceof NcaLayerError || error instanceof ApiError) {
         setFormError(error.message);
@@ -263,9 +262,7 @@ const RegistrationPage: React.FC = () => {
           <h1>Учётная запись создана</h1>
           {pendingLegal ? (
             <p>
-              {registered.signed
-                ? 'Заявка подписана ЭЦП и передана на проверку сведений об организации и полномочиях.'
-                : 'Заявка передана на проверку сведений об организации и полномочиях.'}{' '}
+              Заявка подписана ЭЦП и передана на проверку сведений об организации и полномочиях.{' '}
               До подтверждения доступны просмотр, поиск, графики и скачивание графиков как изображений. Экспорт данных
               откроется после проверки.
             </p>
@@ -481,7 +478,7 @@ const RegistrationPage: React.FC = () => {
             )}
 
             <div className="reg-actions">
-              <button type="button" className="reg-primary" disabled={busy} onClick={() => void submit(true)}>
+              <button type="button" className="reg-primary" disabled={busy} onClick={() => void submit()}>
                 {submitState === 'signing' ? (
                   <>
                     <Loader2 size={18} className="reg-spin" /> Подпишите в окне NCALayer…
@@ -496,15 +493,7 @@ const RegistrationPage: React.FC = () => {
                   </>
                 )}
               </button>
-              <button type="button" className="reg-secondary" disabled={busy} onClick={() => void submit(false)}>
-                Зарегистрироваться без ЭЦП
-              </button>
             </div>
-            <p className="reg-note">
-              {isLegal
-                ? 'Без ЭЦП учётная запись создаётся сразу, а экспорт данных откроется после проверки сведений об организации.'
-                : 'Без ЭЦП учётная запись создаётся сразу с правами физического лица.'}
-            </p>
           </form>
         </div>
 
