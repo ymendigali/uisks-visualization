@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Sets the "Заказчик" (customer) of existing projects from a projects export, matched by ИРН.
-// Only excel_data->'Заказчик' changes; every other field of the project is left as it is.
+// Sets the "Заказчик" (customer) from a projects export, matched by ИРН, in one of two tables:
+//   --target projects (default): excel_data->'Заказчик' of the projects table;
+//   --target results: the customer column (and excel_data->'Заказчик') of the project results table.
+// Every other field is left as it is.
 //
-// Usage: node scripts/update-project-customers-xlsx.mjs <file.xlsx> [--sheet <sheetName>] [--dry-run]
+// Usage: node scripts/update-project-customers-xlsx.mjs <file.xlsx> [--target projects|results] [--sheet <sheetName>] [--dry-run]
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -15,10 +17,14 @@ const args = process.argv.slice(2);
 let filePath;
 let sheetName;
 let dryRun = false;
+let target = "projects";
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index];
   if (arg === "--sheet") {
     sheetName = args[index + 1];
+    index += 1;
+  } else if (arg === "--target") {
+    target = args[index + 1];
     index += 1;
   } else if (arg === "--dry-run") {
     dryRun = true;
@@ -30,8 +36,10 @@ for (let index = 0; index < args.length; index += 1) {
   }
 }
 
-if (!filePath) {
-  console.log("Usage: node scripts/update-project-customers-xlsx.mjs <file.xlsx> [--sheet <sheetName>] [--dry-run]");
+if (!filePath || !["projects", "results"].includes(target)) {
+  console.log(
+    "Usage: node scripts/update-project-customers-xlsx.mjs <file.xlsx> [--target projects|results] [--sheet <sheetName>] [--dry-run]"
+  );
   process.exit(1);
 }
 
@@ -47,7 +55,10 @@ const env = {
   database: process.env.USERS_DB_NAME ?? "users_db",
   user: process.env.USERS_DB_USER ?? "users_admin",
   password: process.env.USERS_DB_PASSWORD ?? "users_password",
-  table: process.env.USERS_PROJECTS_TABLE ?? "projects"
+  table:
+    target === "results"
+      ? process.env.USERS_PROJECT_RESULTS_TABLE ?? "project_results"
+      : process.env.USERS_PROJECTS_TABLE ?? "projects"
 };
 
 const safeIdentifier = (identifier) => {
@@ -93,9 +104,11 @@ const client = new Client(env);
 await client.connect();
 
 try {
-  // A project's ИРН is its id, or the "ИРН" field of its source row.
+  // A project's ИРН is its id, or the "ИРН" field of its source row; a result row is keyed by irn.
   const existing = await client.query(
-    `SELECT id, COALESCE(NULLIF(excel_data->>'ИРН', ''), id) AS irn, excel_data->>'Заказчик' AS customer FROM ${tableName}`
+    target === "results"
+      ? `SELECT irn AS id, irn, customer FROM ${tableName}`
+      : `SELECT id, COALESCE(NULLIF(excel_data->>'ИРН', ''), id) AS irn, excel_data->>'Заказчик' AS customer FROM ${tableName}`
   );
   const byIrn = new Map(existing.rows.map((row) => [toStringValue(row.irn), row]));
 
@@ -113,7 +126,7 @@ try {
     }
   }
 
-  console.log(`File: ${path.basename(resolved)} — ${customers.size} projects with a customer`);
+  console.log(`File: ${path.basename(resolved)} — ${customers.size} projects with a customer; table: ${env.table}`);
   console.log(`To update: ${changes.length}, already correct: ${unchanged}, not found in the database: ${missing.length}`);
   if (missing.length) {
     console.log(`Not found (first 10): ${missing.slice(0, 10).join(", ")}`);
@@ -133,10 +146,16 @@ try {
     await client.query("BEGIN");
     for (const change of changes) {
       await client.query(
-        `UPDATE ${tableName}
-         SET excel_data = jsonb_set(COALESCE(excel_data, '{}'::jsonb), '{Заказчик}', to_jsonb($2::text), true),
-             updated_at = NOW()
-         WHERE id = $1`,
+        target === "results"
+          ? `UPDATE ${tableName}
+             SET customer = $2,
+                 excel_data = jsonb_set(COALESCE(excel_data, '{}'::jsonb), '{Заказчик}', to_jsonb($2::text), true),
+                 updated_at = NOW()
+             WHERE irn = $1`
+          : `UPDATE ${tableName}
+             SET excel_data = jsonb_set(COALESCE(excel_data, '{}'::jsonb), '{Заказчик}', to_jsonb($2::text), true),
+                 updated_at = NOW()
+             WHERE id = $1`,
         [change.id, change.to]
       );
     }

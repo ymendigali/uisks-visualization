@@ -33,7 +33,6 @@ import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter
 import AnimatedValue from '../components/AnimatedValue/AnimatedValue';
 import { useAccess } from '../context/AccessContext';
 import { exportPdfReport } from '../utils/exportPdfReport';
-import ResultsHeatmap from '../components/ResultsHeatmap/ResultsHeatmap';
 import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import Select from '../components/Select/Select';
 
@@ -617,6 +616,9 @@ const PublicationsPage: React.FC = () => {
               onRegionSelect={handleMapSelect}
               getRegionFill={getRegionFill}
               getRegionTooltip={getRegionTooltip}
+              // Region abbreviations are not shown; the round city markers stay.
+              showLabels={false}
+              showCityLabels={false}
             />
           </div>
           <HeatMapLegend
@@ -745,14 +747,6 @@ const PublicationsPage: React.FC = () => {
               <Bar data={publicationDynamicsData} options={publicationDynamicsOptions} />
             </DownloadableChart>
           </div>
-        </article>
-
-        <article className="publications-chart-card chart-span-full">
-          <header>
-            <h3>{t('publications_heatmap_title')}</h3>
-            <p>{t('publications_heatmap_subtitle')}</p>
-          </header>
-          <ResultsHeatmap data={data?.heatmap} />
         </article>
 
         {SHOW_CITESCORE_AND_QUARTILES && (

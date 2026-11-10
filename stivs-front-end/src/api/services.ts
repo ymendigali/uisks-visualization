@@ -23,7 +23,6 @@ import type {
   PublicationsAnalyticsFilterOptions,
   PublicationsAnalyticsQuery,
   PublicationsDistributions,
-  PublicationsHeatmap,
   PublicationsRegionItem,
   PublicationsSummary,
   PublicationsTimeseriesItem,
@@ -376,10 +375,6 @@ export const publicationsApi = {
 
   regions(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {
     return apiRequest<{ items: PublicationsRegionItem[] }>(withQuery('/api/publications/regions', { ...query }), { signal });
-  },
-
-  heatmap(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {
-    return apiRequest<PublicationsHeatmap>(withQuery('/api/publications/heatmap', { ...query }), { signal });
   },
 
   distributions(query?: PublicationsAnalyticsQuery, signal?: AbortSignal) {

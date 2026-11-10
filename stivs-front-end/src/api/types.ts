@@ -389,13 +389,6 @@ export interface PublicationsRegionItem {
   implementations: number;
 }
 
-// Results per year and priority for the heat map (figures spread across project years).
-export interface PublicationsHeatmap {
-  years: number[];
-  priorities: Array<{ priority: string; short: string }>;
-  cells: Array<{ year: number; priority: string; publications: number; patents: number; implementations: number }>;
-}
-
 export interface PublicationsDistributions {
   scopusWos: { scopus: number; wos: number };
   // value = publications; short is the abbreviation from the export ("НоЖЗ"), may be empty.

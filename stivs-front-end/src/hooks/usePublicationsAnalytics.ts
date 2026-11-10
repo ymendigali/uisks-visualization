@@ -4,7 +4,6 @@ import type {
   PublicationsAnalyticsFilterOptions,
   PublicationsAnalyticsQuery,
   PublicationsDistributions,
-  PublicationsHeatmap,
   PublicationsRegionItem,
   PublicationsSummary,
   PublicationsTimeseriesItem,
@@ -14,7 +13,6 @@ interface PublicationsAnalyticsData {
   summary: PublicationsSummary;
   timeseries: PublicationsTimeseriesItem[];
   distributions: PublicationsDistributions;
-  heatmap?: PublicationsHeatmap;
   regions: PublicationsRegionItem[];
 }
 
@@ -51,11 +49,10 @@ export const usePublicationsAnalytics = (query: PublicationsAnalyticsQuery) => {
       publicationsApi.timeseries(parsedQuery, controller.signal),
       publicationsApi.distributions(parsedQuery, controller.signal),
       // Secondary blocks: if one is unavailable (e.g. an older backend), the rest of the page still loads.
-      publicationsApi.heatmap(parsedQuery, controller.signal).catch(() => undefined),
       publicationsApi.regions(parsedQuery, controller.signal).catch(() => ({ items: [] })),
     ])
-      .then(([summary, timeseries, distributions, heatmap, regions]) => {
-        setData({ summary, timeseries: timeseries.items, distributions, heatmap, regions: regions.items });
+      .then(([summary, timeseries, distributions, regions]) => {
+        setData({ summary, timeseries: timeseries.items, distributions, regions: regions.items });
         setLoadError(null);
         setHasLoaded(true);
         setIsLoading(false);
