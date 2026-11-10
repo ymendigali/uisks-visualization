@@ -6,7 +6,8 @@
 #
 # GitLab may have commits made outside this repo (e.g. .gitlab-ci.yml edited in the web UI).
 # In that case the subtree is merged on top of GitLab's main: our files win, and files that
-# exist only in GitLab are kept, so nothing there is lost and the push stays fast-forward.
+# exist only in GitLab are kept (unless we deleted them here), so nothing there is lost and the
+# push stays fast-forward.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -35,10 +36,14 @@ push_subtree() {
     local index_file
     index_file=$(mktemp)
     GIT_INDEX_FILE="$index_file" git read-tree "$split"
-    local ours_files
+    local ours_files deleted_files
     ours_files=$(git ls-tree -r --name-only "$split")
+    # Files we removed ourselves must not come back from GitLab's copy.
+    deleted_files=$(git log --format= --name-only --diff-filter=D "$split")
     while IFS=$'\t' read -r meta path; do
-      if ! grep -qxF "$path" <<<"$ours_files"; then
+      if grep -qxF "$path" <<<"$deleted_files" && ! grep -qxF "$path" <<<"$ours_files"; then
+        echo "   удаляю из GitLab (удалён здесь): $path"
+      elif ! grep -qxF "$path" <<<"$ours_files"; then
         read -r mode _type blob <<<"$meta"
         echo "   сохраняю файл из GitLab: $path"
         GIT_INDEX_FILE="$index_file" git update-index --add --cacheinfo "$mode,$blob,$path"
