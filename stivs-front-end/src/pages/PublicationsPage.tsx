@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { CircleHelp, Download } from 'lucide-react';
+import { CircleHelp, Download, FlaskConical, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Bar } from 'react-chartjs-2';
 import {
@@ -35,6 +35,8 @@ import { useAccess } from '../context/AccessContext';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import Select from '../components/Select/Select';
+import { barGradient, barValueLabels } from '../utils/chartValueLabels';
+import { shortenOrgName } from '../utils/orgNames';
 
 ChartJS.register(
   CategoryScale,
@@ -54,6 +56,18 @@ ChartJS.register(
 const SHOW_CITESCORE_AND_QUARTILES = false;
 
 const DEFAULT_YEAR_RANGE = { min: 2023, max: 2028 } as const;
+
+// One tooltip look for all bar charts on the page.
+const CHART_TOOLTIP = {
+  backgroundColor: '#0f172a',
+  padding: 10,
+  cornerRadius: 10,
+  titleFont: { size: 12, weight: 'bold' as const },
+  bodyFont: { size: 12 },
+  footerFont: { size: 12, weight: 'bold' as const },
+  boxPadding: 4,
+  usePointStyle: true,
+};
 
 // Indicators the region heat map can be coloured by.
 type RegionMetric = 'publications' | 'patents' | 'implementations';
@@ -129,7 +143,7 @@ const filterSelect = (
 ) => (
   <label className="publications-filter-item" htmlFor={id} key={id}>
     <span>
-      {label}
+      <span className="publications-filter-name" title={label}>{label}</span>
       {availableCount !== undefined ? (
         <small className="publications-filter-badge">доступно {availableCount}</small>
       ) : null}
@@ -156,7 +170,7 @@ const filterMultiSelect = (
 ) => (
   <div className="publications-filter-item" key={id}>
     <span>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className="publications-filter-name" title={label}>{label}</label>
       <small className="publications-filter-badge">доступно {options.length}</small>
     </span>
     <MultiSelect
@@ -169,6 +183,13 @@ const filterMultiSelect = (
     />
   </div>
 );
+
+const percentOf = (part: number, total: number) =>
+  total > 0 ? `${((part / total) * 100).toFixed(1).replace('.', ',')}%` : '0%';
+
+// The year with the largest value, for the "peak" figure in chart headers.
+const peakOf = <T extends { year: number }>(items: T[], value: (item: T) => number) =>
+  items.reduce<T | null>((best, item) => (best === null || value(item) > value(best) ? item : best), null);
 
 const PublicationsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -283,14 +304,21 @@ const PublicationsPage: React.FC = () => {
           label: t('publications_chart_domestic'),
           data: timeseries.map((item) => item.domestic),
           backgroundColor: '#1d4ed8',
-          borderRadius: 10,
+          hoverBackgroundColor: '#1e40af',
+          // Only the top of the stack is rounded.
+          borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 6, bottomRight: 6 },
+          borderSkipped: false,
+          maxBarThickness: 64,
           stack: 'publications',
         },
         {
           label: t('publications_chart_foreign'),
           data: timeseries.map((item) => item.foreign),
-          backgroundColor: '#60a5fa',
-          borderRadius: 10,
+          backgroundColor: '#93c5fd',
+          hoverBackgroundColor: '#60a5fa',
+          borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 0, bottomRight: 0 },
+          borderSkipped: false,
+          maxBarThickness: 64,
           stack: 'publications',
         },
       ],
@@ -304,6 +332,8 @@ const PublicationsPage: React.FC = () => {
       maintainAspectRatio: false,
       // Hovering anywhere over a year shows both series and their sum for that year.
       interaction: { mode: 'index', intersect: false },
+      // Room for the totals drawn above the bars.
+      layout: { padding: { top: 20 } },
       plugins: {
         legend: {
           position: 'top',
@@ -311,6 +341,7 @@ const PublicationsPage: React.FC = () => {
           labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', font: { size: 11 } },
         },
         tooltip: {
+          ...CHART_TOOLTIP,
           callbacks: {
             label: (context) => `${context.dataset.label}: ${formatNumber(Math.round(Number(context.raw)))}`,
             footer: (items) =>
@@ -327,9 +358,11 @@ const PublicationsPage: React.FC = () => {
         y: {
           stacked: true,
           beginAtZero: true,
-          grid: { color: 'rgba(226,232,240,0.6)', drawBorder: false },
+          border: { display: false },
+          grid: { color: 'rgba(226,232,240,0.7)' },
           ticks: {
             maxTicksLimit: 5,
+            color: '#94a3b8',
             font: { size: 11 },
             callback: (value) => formatNumber(Number(value)),
           },
@@ -416,20 +449,38 @@ const PublicationsPage: React.FC = () => {
     () => ({
       responsive: true,
       maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      layout: { padding: { top: 20 } },
       plugins: {
-        legend: { position: 'bottom' },
+        legend: {
+          position: 'top',
+          align: 'end',
+          labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'rectRounded', font: { size: 11 } },
+        },
         tooltip: {
+          ...CHART_TOOLTIP,
           callbacks: {
             label: (context) => `${context.dataset.label}: ${formatNumber(Math.round(Number(context.raw)))}`,
           },
         },
       },
       scales: {
-        x: { grid: { display: false } },
-        y: { beginAtZero: true, grid: { color: 'rgba(226,232,240,0.6)', drawBorder: false } },
+        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+        y: {
+          beginAtZero: true,
+          border: { display: false },
+          grid: { color: 'rgba(226,232,240,0.7)' },
+          ticks: { maxTicksLimit: 5, color: '#94a3b8', font: { size: 11 }, callback: (value) => formatNumber(Number(value)) },
+        },
       },
     }),
     [],
+  );
+
+  // A single series needs no legend: the card title names it.
+  const singleSeriesBarOptions = useMemo<ChartOptions<'bar'>>(
+    () => ({ ...yearlyBarOptions, plugins: { ...yearlyBarOptions.plugins, legend: { display: false } } }),
+    [yearlyBarOptions],
   );
 
   const implementationChartData = useMemo(
@@ -439,9 +490,11 @@ const PublicationsPage: React.FC = () => {
         {
           label: t('publications_chart_implementations_projects'),
           data: timeseries.map((item) => item.implementations),
-          backgroundColor: '#38bdf8',
-          borderRadius: 12,
-          maxBarThickness: 36,
+          backgroundColor: barGradient('#7dd3fc', '#0284c7'),
+          hoverBackgroundColor: '#0369a1',
+          borderRadius: 8,
+          borderSkipped: false,
+          maxBarThickness: 56,
         },
       ],
     }),
@@ -455,16 +508,18 @@ const PublicationsPage: React.FC = () => {
         {
           label: t('publications_chart_patents_label'),
           data: timeseries.map((item) => item.patents),
-          backgroundColor: '#1d4ed8',
-          borderRadius: 12,
-          maxBarThickness: 32,
+          backgroundColor: '#4f46e5',
+          borderRadius: 6,
+          borderSkipped: false,
+          maxBarThickness: 30,
         },
         {
           label: t('publications_chart_deployments'),
           data: timeseries.map((item) => item.implementations),
-          backgroundColor: '#0ea5e9',
-          borderRadius: 12,
-          maxBarThickness: 32,
+          backgroundColor: '#38bdf8',
+          borderRadius: 6,
+          borderSkipped: false,
+          maxBarThickness: 30,
         },
       ],
     }),
@@ -477,6 +532,9 @@ const PublicationsPage: React.FC = () => {
     [data?.distributions.topApplicants],
   );
   const totalApplicantPublications = topApplicants.reduce((sum, applicant) => sum + applicant.value, 0);
+  const maxApplicantPublications = topApplicants.reduce((max, applicant) => Math.max(max, applicant.value), 0);
+  const publicationsPeak = peakOf(timeseries, (item) => item.domestic + item.foreign);
+  const implementationsPeak = peakOf(timeseries, (item) => item.implementations);
   const isDataPending = !hasLoaded && isLoading;
   const isRefreshing = hasLoaded && isLoading;
   return (
@@ -486,7 +544,7 @@ const PublicationsPage: React.FC = () => {
           <h1>{t('publications_page_heading')}</h1>
           <p>
             {t('publications_page_description')}
-            {` Всего: ${formatNumber(summary.total)}`}
+            <span className="publications-total-chip">Всего: {formatNumber(summary.total)}</span>
           </p>
           {loadError && <p>{loadError}</p>}
         </div>
@@ -507,6 +565,7 @@ const PublicationsPage: React.FC = () => {
       </header>
 
       <div className="publications-module-banner" role="status" aria-live="polite">
+        <FlaskConical size={16} aria-hidden="true" />
         модуль находится на стадии интеграции и тестирования
       </div>
 
@@ -519,7 +578,10 @@ const PublicationsPage: React.FC = () => {
       <section className="publications-map-and-filter">
         <article className="publications-filters-panel">
           <header>
-            <h2>{t('publications_filters_title')}</h2>
+            <h2>
+              <SlidersHorizontal size={18} aria-hidden="true" />
+              {t('publications_filters_title')}
+            </h2>
           </header>
 
           <section className="publications-filter-group" aria-label={t('publications_filters_years_aria')}>
@@ -601,7 +663,7 @@ const PublicationsPage: React.FC = () => {
             )}
             <label className="publications-filter-item" htmlFor="filter-region">
               <span>
-                {t('pub_filter_region')}
+                <span className="publications-filter-name">{t('pub_filter_region')}</span>
                 <small className="publications-filter-badge">доступно {regions.length}</small>
               </span>
               <Select
@@ -624,230 +686,275 @@ const PublicationsPage: React.FC = () => {
           </div>
         </article>
 
-        <article className="publications-map-panel">
-          <header>
-            <div>
-              <p>{t('publications_map_title')}</p>
-              <h2>{selectedRegion?.name ?? t('republic_kazakhstan')}</h2>
-            </div>
-            <small>{t('publications_map_hint')}</small>
-          </header>
-          <div className="publications-map-switch" role="group" aria-label={t('publications_heatmap_switch_label')}>
-            {REGION_METRICS.map((metric) => (
-              <button
-                key={metric}
-                type="button"
-                className={regionMetric === metric ? 'is-active' : undefined}
-                aria-pressed={regionMetric === metric}
-                onClick={() => setRegionMetric(metric)}
-              >
-                {regionMetricLabel(metric)}
-              </button>
-            ))}
-          </div>
-          <div className="publications-map-wrapper">
-            <KazakhstanMap
-              selectedRegionId={selectedRegionId}
-              onRegionSelect={handleMapSelect}
-              getRegionFill={getRegionFill}
-              getRegionTooltip={getRegionTooltip}
-              // Region abbreviations are not shown; the round city markers stay.
-              showLabels={false}
-              showCityLabels={false}
-            />
-          </div>
-          <HeatMapLegend
-            title={t('home_heatmap_legend', { metric: regionMetricLabel(regionMetric) })}
-            classes={regionHeatClasses}
-            format={(value) => formatNumber(value)}
-            emptyLabel={t('home_heatmap_no_data')}
-          />
-        </article>
-
-        {/* Totals sit to the right of the map. */}
-        <aside className="publications-stats-side" aria-label={t('publications_stats_aria')}>
-          {highlightCards.map((card) => (
-            <article
-              key={card.id}
-              className="publications-stat-card"
-              style={{ '--accent': card.accent } as CSSVars}
-            >
-              <span>{card.label}</span>
-              <strong><AnimatedValue value={card.value} /></strong>
+        <div className="publications-main-column">
+          {/* Map and totals share one height; filters run alongside on the left. */}
+          <div className="publications-map-stats">
+            <article className="publications-map-panel">
+              <header>
+                <div>
+                  <p>{t('publications_map_title')}</p>
+                  <h2>{selectedRegion?.name ?? t('republic_kazakhstan')}</h2>
+                  <small>{t('publications_map_hint')}</small>
+                </div>
+                <div className="publications-map-switch" role="group" aria-label={t('publications_heatmap_switch_label')}>
+                  {REGION_METRICS.map((metric) => (
+                    <button
+                      key={metric}
+                      type="button"
+                      className={regionMetric === metric ? 'is-active' : undefined}
+                      aria-pressed={regionMetric === metric}
+                      onClick={() => setRegionMetric(metric)}
+                    >
+                      {regionMetricLabel(metric)}
+                    </button>
+                  ))}
+                </div>
+              </header>
+              <div className="publications-map-wrapper">
+                <KazakhstanMap
+                  selectedRegionId={selectedRegionId}
+                  onRegionSelect={handleMapSelect}
+                  getRegionFill={getRegionFill}
+                  getRegionTooltip={getRegionTooltip}
+                  // Region abbreviations are not shown; the round city markers stay.
+                  showLabels={false}
+                  showCityLabels={false}
+                />
+              </div>
+              <HeatMapLegend
+                title={t('home_heatmap_legend', { metric: regionMetricLabel(regionMetric) })}
+                classes={regionHeatClasses}
+                format={(value) => formatNumber(value)}
+                emptyLabel={t('home_heatmap_no_data')}
+              />
             </article>
-          ))}
-        </aside>
-      </section>
-      <section className="publications-chart-grid">
-        <article className={`publications-chart-card ${SHOW_CITESCORE_AND_QUARTILES ? 'chart-span-2' : 'chart-span-full'}`}>
-          <header>
-            <h3>{t('publications_chart_dynamics')}</h3>
-            <p>{t('publications_chart_dynamics_subtitle')}</p>
-          </header>
-          <div className="chart-body chart-body--compact">
-            <DownloadableChart dataset="publications-dynamics">
-              <Bar data={publicationDynamicsData} options={publicationDynamicsOptions} />
-            </DownloadableChart>
+
+            <aside className="publications-stats-side" aria-label={t('publications_stats_aria')}>
+              {highlightCards.map((card) => (
+                <article
+                  key={card.id}
+                  className="publications-stat-card"
+                  style={{ '--accent': card.accent } as CSSVars}
+                >
+                  <span>{card.label}</span>
+                  <strong><AnimatedValue value={card.value} /></strong>
+                </article>
+              ))}
+            </aside>
           </div>
-        </article>
+          <section className="publications-chart-grid">
+            <article className={`publications-chart-card ${SHOW_CITESCORE_AND_QUARTILES ? 'chart-span-2' : 'chart-span-full'}`}>
+              <header>
+                <h3>{t('publications_chart_dynamics')}</h3>
+                <p>{t('publications_chart_dynamics_subtitle')}</p>
+              </header>
+              <dl className="chart-kpis">
+                <div>
+                  <dt>{t('publications_chart_total')}</dt>
+                  <dd>{formatNumber(summary.total)}</dd>
+                </div>
+                <div>
+                  <dt><i style={{ background: '#1d4ed8' }} />{t('publications_chart_domestic')}</dt>
+                  <dd>{formatNumber(summary.domestic)} <small>{percentOf(summary.domestic, summary.total)}</small></dd>
+                </div>
+                <div>
+                  <dt><i style={{ background: '#93c5fd' }} />{t('publications_chart_foreign')}</dt>
+                  <dd>{formatNumber(summary.foreign)} <small>{percentOf(summary.foreign, summary.total)}</small></dd>
+                </div>
+                {publicationsPeak && (
+                  <div>
+                    <dt>{t('publications_kpi_peak')}</dt>
+                    <dd>{publicationsPeak.year}</dd>
+                  </div>
+                )}
+              </dl>
+              <div className="chart-body chart-body--compact">
+                <DownloadableChart dataset="publications-dynamics">
+                  <Bar data={publicationDynamicsData} options={publicationDynamicsOptions} plugins={[barValueLabels]} />
+                </DownloadableChart>
+              </div>
+            </article>
 
-        {SHOW_CITESCORE_AND_QUARTILES && (
-          <>
-          <article className="publications-chart-card">
-            <header>
-              <h3>
-                {t('publications_chart_scopus')}
-                <span className="publications-inline-help publications-inline-help--align-right">
-                  <button
-                    type="button"
-                    className="publications-inline-help-button"
-                    aria-label={t('publications_chart_scopus_help_aria')}
-                  >
-                    <CircleHelp size={14} />
-                  </button>
-                  <span className="publications-inline-help-tooltip" role="tooltip">
-                    <p>{t('publications_chart_scopus_help_p1')}</p>
-                    <p>{t('publications_chart_scopus_help_p2')}</p>
-                    <p>{t('publications_chart_scopus_help_p3')}</p>
-                  </span>
-                </span>
-              </h3>
-            </header>
-            <div className="chart-body">
-              <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
-            </div>
-          </article>
+            {SHOW_CITESCORE_AND_QUARTILES && (
+              <>
+              <article className="publications-chart-card">
+                <header>
+                  <h3>
+                    {t('publications_chart_scopus')}
+                    <span className="publications-inline-help publications-inline-help--align-right">
+                      <button
+                        type="button"
+                        className="publications-inline-help-button"
+                        aria-label={t('publications_chart_scopus_help_aria')}
+                      >
+                        <CircleHelp size={14} />
+                      </button>
+                      <span className="publications-inline-help-tooltip" role="tooltip">
+                        <p>{t('publications_chart_scopus_help_p1')}</p>
+                        <p>{t('publications_chart_scopus_help_p2')}</p>
+                        <p>{t('publications_chart_scopus_help_p3')}</p>
+                      </span>
+                    </span>
+                  </h3>
+                </header>
+                <div className="chart-body">
+                  <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
+                </div>
+              </article>
 
-          <article className="publications-chart-card">
-            <header>
-              <h3>
-                {t('publications_chart_wos')}
-                <span className="publications-inline-help publications-inline-help--align-right">
-                  <button
-                    type="button"
-                    className="publications-inline-help-button"
-                    aria-label={t('publications_chart_wos_help_aria')}
-                  >
-                    <CircleHelp size={14} />
-                  </button>
-                  <span className="publications-inline-help-tooltip" role="tooltip">
-                    <p>{t('publications_chart_wos_help_p1')}</p>
-                    <p>{t('publications_chart_wos_help_p2')}</p>
-                    <ul>
-                      <li>{t('publications_chart_wos_help_li1')}</li>
-                      <li>{t('publications_chart_wos_help_li2')}</li>
-                    </ul>
-                    <p>{t('publications_chart_wos_help_p3')}</p>
-                  </span>
-                </span>
-              </h3>
-            </header>
-            <div className="chart-body">
-              <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
-            </div>
-          </article>
-          </>
-        )}
-      </section>
+              <article className="publications-chart-card">
+                <header>
+                  <h3>
+                    {t('publications_chart_wos')}
+                    <span className="publications-inline-help publications-inline-help--align-right">
+                      <button
+                        type="button"
+                        className="publications-inline-help-button"
+                        aria-label={t('publications_chart_wos_help_aria')}
+                      >
+                        <CircleHelp size={14} />
+                      </button>
+                      <span className="publications-inline-help-tooltip" role="tooltip">
+                        <p>{t('publications_chart_wos_help_p1')}</p>
+                        <p>{t('publications_chart_wos_help_p2')}</p>
+                        <ul>
+                          <li>{t('publications_chart_wos_help_li1')}</li>
+                          <li>{t('publications_chart_wos_help_li2')}</li>
+                        </ul>
+                        <p>{t('publications_chart_wos_help_p3')}</p>
+                      </span>
+                    </span>
+                  </h3>
+                </header>
+                <div className="chart-body">
+                  <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
+                </div>
+              </article>
+              </>
+            )}
+          </section>
 
-      <section className="publications-chart-grid">
-        <article className="publications-chart-card chart-span-2">
-          <header>
-            <h3>{t('publications_chart_priority_subtitle')}</h3>
-            <p>{t('publications_chart_priority_hint')}</p>
-          </header>
-          {priorityRows.length === 0 ? (
-            <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
-          ) : (
-            <ol className="priority-rows">
-              {priorityRows.map((row, index) => (
-                <li key={row.label} className="priority-row">
-                  <span className="priority-rank">{index + 1}</span>
-                  <span className="priority-name" tabIndex={0} aria-label={row.label}>
-                    <span className="priority-name-text">{row.short}</span>
-                    <span className="priority-name-tooltip" role="tooltip">
-                      {row.label}
+          <section className="publications-chart-grid">
+            <article className="publications-chart-card chart-span-2">
+              <header>
+                <h3>{t('publications_chart_priority_subtitle')}</h3>
+                <p>{t('publications_chart_priority_hint')}</p>
+              </header>
+              {priorityRows.length === 0 ? (
+                <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
+              ) : (
+                <ol className="priority-rows">
+                  {priorityRows.map((row, index) => (
+                    <li key={row.label} className="priority-row">
+                      <span className="priority-rank">{index + 1}</span>
+                      <span className="priority-name" tabIndex={0} aria-label={row.label}>
+                        <span className="priority-name-text">{row.short}</span>
+                        <span className="priority-name-tooltip" role="tooltip">
+                          {row.label}
+                        </span>
+                      </span>
+                      <span className="priority-bar" aria-hidden="true">
+                        <span style={{ width: `${row.width}%`, background: row.color }} />
+                      </span>
+                      <span className="priority-value">
+                        <strong>{formatNumber(row.value)}</strong>
+                        <small>{row.share.toFixed(1)}%</small>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </article>
+
+            <article className="publications-chart-card chart-span-2">
+              <header>
+                <h3>
+                  {t('publications_chart_implementation')}
+                  <span className="publications-inline-help publications-inline-help--align-right">
+                    <button
+                      type="button"
+                      className="publications-inline-help-button"
+                      aria-label={t('publications_chart_implementation_help_aria')}
+                    >
+                      <CircleHelp size={14} />
+                    </button>
+                    <span className="publications-inline-help-tooltip" role="tooltip">
+                      <p><strong>{t('publications_chart_implementation_help_title')}</strong></p>
+                      <p>{t('publications_chart_implementation_help_p1')}</p>
+                      <p>{t('publications_chart_implementation_help_p2')}</p>
                     </span>
                   </span>
-                  <span className="priority-bar" aria-hidden="true">
-                    <span style={{ width: `${row.width}%`, background: row.color }} />
-                  </span>
-                  <span className="priority-value">
-                    <strong>{formatNumber(row.value)}</strong>
-                    <small>{row.share.toFixed(1)}%</small>
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </article>
-
-        <article className="publications-chart-card chart-span-2">
-          <header>
-            <h3>
-              {t('publications_chart_implementation')}
-              <span className="publications-inline-help publications-inline-help--align-right">
-                <button
-                  type="button"
-                  className="publications-inline-help-button"
-                  aria-label={t('publications_chart_implementation_help_aria')}
-                >
-                  <CircleHelp size={14} />
-                </button>
-                <span className="publications-inline-help-tooltip" role="tooltip">
-                  <p><strong>{t('publications_chart_implementation_help_title')}</strong></p>
-                  <p>{t('publications_chart_implementation_help_p1')}</p>
-                  <p>{t('publications_chart_implementation_help_p2')}</p>
-                </span>
-              </span>
-            </h3>
-          </header>
-          <div className="chart-body">
-            <DownloadableChart dataset="publications-implementations">
-              <Bar data={implementationChartData} options={yearlyBarOptions} />
-            </DownloadableChart>
-          </div>
-        </article>
-      </section>
-
-      <section className="publications-chart-grid">
-        <article className="publications-chart-card chart-span-2">
-          <header>
-            <h3>{t('publications_chart_applicants')}</h3>
-          </header>
-          <div className="top-applicants-list">
-            {topApplicants.map((applicant) => {
-              const share = totalApplicantPublications > 0 ? (applicant.value / totalApplicantPublications) * 100 : 0;
-              return (
-                <div key={applicant.id} className="top-applicant-row">
-                  <div>
-                    <strong>{applicant.name}</strong>
-                    <span>{formatNumber(applicant.value)}</span>
-                  </div>
-                  <div className="top-applicant-bar">
-                    <span style={{ width: `${share}%` }} />
-                  </div>
+                </h3>
+              </header>
+              <dl className="chart-kpis">
+                <div>
+                  <dt>{t('publications_chart_total')}</dt>
+                  <dd>{formatNumber(summary.implementations)}</dd>
                 </div>
-              );
-            })}
-            <div className="top-applicant-total">
-              <span>{t('publications_top_applicants_total')}</span>
-              <strong>{formatNumber(totalApplicantPublications)}</strong>
-            </div>
-          </div>
-        </article>
+                {implementationsPeak && implementationsPeak.implementations > 0 && (
+                  <div>
+                    <dt>{t('publications_kpi_peak')}</dt>
+                    <dd>
+                      {implementationsPeak.year} <small>{formatNumber(Math.round(implementationsPeak.implementations))}</small>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              <div className="chart-body">
+                <DownloadableChart dataset="publications-implementations">
+                  <Bar data={implementationChartData} options={singleSeriesBarOptions} plugins={[barValueLabels]} />
+                </DownloadableChart>
+              </div>
+            </article>
+          </section>
 
-        <article className="publications-chart-card chart-span-2">
-          <header>
-            <h3>{t('publications_chart_patents')}</h3>
-            <p>{t('publications_chart_patents_subtitle')}</p>
-          </header>
-          <div className="chart-body">
-            <DownloadableChart dataset="publications-patents">
-              <Bar data={patentsChartData} options={yearlyBarOptions} />
-            </DownloadableChart>
-          </div>
-        </article>
+          <section className="publications-chart-grid">
+            <article className="publications-chart-card chart-span-2">
+              <header>
+                <h3>{t('publications_chart_applicants')}</h3>
+              </header>
+              <div className="top-applicants-list">
+                {topApplicants.map((applicant, index) => {
+                  // Bars are relative to the leader, so the gaps between places are easy to compare.
+                  const width = maxApplicantPublications > 0 ? (applicant.value / maxApplicantPublications) * 100 : 0;
+                  return (
+                    <div key={applicant.id} className="top-applicant-row" title={applicant.name}>
+                      <span className={`top-applicant-rank${index < 3 ? ` is-top-${index + 1}` : ''}`}>{index + 1}</span>
+                      <div className="top-applicant-body">
+                        <div className="top-applicant-head">
+                          <strong>{shortenOrgName(applicant.name)}</strong>
+                          <span>
+                            {formatNumber(applicant.value)}
+                            <small>{percentOf(applicant.value, totalApplicantPublications)}</small>
+                          </span>
+                        </div>
+                        <div className="top-applicant-bar">
+                          <span style={{ width: `${width}%` }} />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="top-applicant-total">
+                  <span>{t('publications_top_applicants_total')}</span>
+                  <strong>{formatNumber(totalApplicantPublications)}</strong>
+                </div>
+              </div>
+            </article>
+
+            <article className="publications-chart-card chart-span-2">
+              <header>
+                <h3>{t('publications_chart_patents')}</h3>
+                <p>{t('publications_chart_patents_subtitle')}</p>
+              </header>
+              <div className="chart-body">
+                <DownloadableChart dataset="publications-patents">
+                  <Bar data={patentsChartData} options={yearlyBarOptions} plugins={[barValueLabels]} />
+                </DownloadableChart>
+              </div>
+            </article>
+          </section>
+        </div>
       </section>
       </>
       )}

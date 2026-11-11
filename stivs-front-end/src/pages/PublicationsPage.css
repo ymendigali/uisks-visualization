@@ -6,7 +6,8 @@
     gap: 2rem;
     padding-bottom: 3rem;
     background: #f4f7ff;
-    overflow-x: hidden;
+    /* clip, not hidden: hidden would make this a scroll box and break the sticky filters. */
+    overflow-x: clip;
 }
 
 .publications-page-header {
@@ -168,8 +169,8 @@
 
 .publications-map-and-filter {
     display: grid;
-    /* Filters on the left, the map in the middle, totals on the right. */
-    grid-template-columns: minmax(260px, 300px) minmax(0, 1fr) minmax(280px, 330px);
+    /* Filters on the left; the map and totals to the right of them. */
+    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
     gap: 1.25rem;
     align-items: start;
 }
@@ -554,12 +555,11 @@
 
 /* Medium screens: filters and map side by side, totals in one row of four under them. */
 @media (max-width: 1360px) {
-    .publications-map-and-filter {
-        grid-template-columns: minmax(260px, 300px) minmax(0, 1fr);
+    .publications-map-stats {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .publications-stats-side {
-        grid-column: 1 / -1;
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
@@ -567,6 +567,12 @@
 @media (max-width: 1100px) {
     .publications-map-and-filter {
         grid-template-columns: 1fr;
+    }
+
+    .publications-map-and-filter > .publications-filters-panel {
+        position: static;
+        max-height: none;
+        overflow: visible;
     }
 
     .publications-stats-side {
@@ -882,10 +888,11 @@
 
 .priority-row {
     display: grid;
-    grid-template-columns: 1.75rem minmax(0, 1.25fr) minmax(0, 1fr) 7rem;
+    /* Short names (ИСиГ, НоЖЗ) need little room; the bar gets the rest of the width. */
+    grid-template-columns: 1.75rem 8rem minmax(0, 1fr) 7.5rem;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.3rem 0.5rem;
+    gap: 0.85rem;
+    padding: 0.35rem 0.5rem;
     border-radius: 8px;
     border-bottom: 1px solid #eef2f7;
 }
@@ -907,6 +914,7 @@
     min-width: 0;
     color: #0f172a;
     font-size: 0.875rem;
+    font-weight: 600;
     line-height: 1.35;
     outline: none;
 }
@@ -947,17 +955,18 @@
 }
 
 .priority-bar {
-    height: 14px;
+    height: 10px;
     background: #f1f5f9;
-    border-radius: 4px;
+    border-radius: 999px;
     overflow: hidden;
 }
 
 .priority-bar span {
     display: block;
     height: 100%;
-    min-width: 2px;
-    border-radius: 0 4px 4px 0;
+    min-width: 4px;
+    border-radius: 999px;
+    transition: width 0.5s ease;
 }
 
 .priority-value {
@@ -996,4 +1005,450 @@
 
 .chart-span-full {
     grid-column: 1 / -1;
+}
+
+/* --- Оформление: шапка, фильтры, карта, показатели --- */
+
+.publications-page {
+    background: transparent;
+    gap: 1.5rem;
+}
+
+.publications-page-header {
+    align-items: center;
+    padding: 1.5rem 1.75rem;
+    border-radius: 22px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 12px 32px rgba(37, 99, 235, 0.08);
+}
+
+.publications-page-header h1 {
+    font-size: 1.75rem;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+}
+
+.publications-page-header p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.publications-total-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.1);
+    color: #1d4ed8;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The warning reads as a calm notice instead of a red alarm bar. */
+.publications-module-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 14px;
+    padding: 0.6rem 1rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.01em;
+}
+
+/* Right of the filters: map with totals, then all charts. */
+.publications-main-column {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    min-width: 0;
+}
+
+/* Filters stay in view while the charts scroll by. */
+.publications-map-and-filter > .publications-filters-panel {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+/* The map sets the height; the totals column stretches to it. */
+.publications-map-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 330px);
+    gap: 1.25rem;
+    align-items: stretch;
+    min-width: 0;
+}
+
+/* Filters */
+.publications-filters-panel {
+    padding: 1.35rem 1.25rem;
+    border-radius: 22px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+.publications-filters-panel header {
+    margin-bottom: 0.9rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.publications-filters-panel header h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 1.05rem;
+}
+
+.publications-filters-panel header h2 svg {
+    color: #2563eb;
+}
+
+.publications-filters-panel .publications-filter-group {
+    margin-bottom: 1rem;
+}
+
+.publications-filters-panel .publications-filter-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.publications-map-and-filter .publications-filter-grid {
+    gap: 0.7rem;
+}
+
+.publications-filter-item {
+    gap: 0.3rem;
+}
+
+/* Label and count on one line; a long label is cut with an ellipsis (full text in the tooltip). */
+.publications-filter-item > span {
+    flex-wrap: nowrap;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.publications-filter-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.publications-filter-badge {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 0.62rem;
+    padding: 0.1rem 0.4rem;
+}
+
+.publications-filter-item select,
+.publications-filter-item .publications-multi-trigger {
+    padding: 0.6rem 0.8rem;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background-color: #f8fafc;
+    font-size: 0.85rem;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.publications-filter-item select:hover,
+.publications-filter-item .publications-multi-trigger:hover {
+    border-color: #bfdbfe;
+    background-color: #ffffff;
+}
+
+.publications-filter-item select:focus,
+.publications-filter-item .publications-multi-trigger:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.publications-filter-actions {
+    margin-top: 1rem;
+}
+
+.publications-filter-actions button {
+    width: 100%;
+    border-radius: 12px;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+}
+
+.publications-filter-actions button:hover {
+    background: #dbeafe;
+}
+
+/* Map */
+.publications-map-panel {
+    padding: 1.5rem;
+    gap: 1.1rem;
+    border-radius: 22px;
+    background:
+        radial-gradient(120% 80% at 100% 0%, rgba(59, 130, 246, 0.35), transparent 60%),
+        linear-gradient(160deg, #0f1f4b 0%, #172f73 55%, #1e40af 100%);
+    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+}
+
+.publications-map-panel header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+.publications-map-panel header h2 {
+    font-size: 1.35rem;
+}
+
+.publications-map-panel header small {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+}
+
+.publications-map-switch {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.publications-map-switch button {
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.publications-map-switch button:hover:not(.is-active) {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+/* The map, centred in its frame. */
+.publications-map-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: none;
+}
+
+/* Totals: four rows filling the column; each card has a coloured accent bar and dot. */
+.publications-stats-side {
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: auto;
+}
+
+.publications-stat-card {
+    padding: 1rem 1rem 1rem 1.15rem;
+    border-radius: 18px;
+    border: 1px solid #edf1f7;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
+}
+
+.publications-stat-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent, #1d4ed8);
+}
+
+.publications-stat-card::after {
+    background: radial-gradient(90% 70% at 100% 100%, var(--accent, #1d4ed8), transparent 70%);
+    opacity: 0.08;
+}
+
+.publications-stat-card span {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
+.publications-stat-card strong {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1360px) {
+    .publications-stats-side {
+        grid-template-rows: none;
+    }
+}
+
+/* --- Графики: итоги в шапке, топ заявителей --- */
+
+.publications-chart-card {
+    border-radius: 22px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+}
+
+.publications-chart-card header h3 {
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+}
+
+.publications-chart-card header p {
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+/* Key figures above a chart: what to read first. */
+.chart-kpis {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin: 1rem 0 0.25rem;
+    padding: 0;
+}
+
+.chart-kpis > div {
+    min-width: 120px;
+    padding: 0.55rem 0.85rem;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+}
+
+.chart-kpis dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.chart-kpis dt i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+}
+
+.chart-kpis dd {
+    margin: 0.15rem 0 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.chart-kpis dd small {
+    margin-left: 0.2rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+/* Top applicants: rank, short name, value with share, bar relative to the leader. */
+.top-applicants-list {
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.top-applicant-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 12px;
+    transition: background 0.15s ease;
+}
+
+.top-applicant-row:hover {
+    background: #f8fafc;
+}
+
+.top-applicant-rank {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.top-applicant-rank.is-top-1 {
+    background: #1d4ed8;
+    color: #fff;
+}
+
+.top-applicant-rank.is-top-2 {
+    background: #3b82f6;
+    color: #fff;
+}
+
+.top-applicant-rank.is-top-3 {
+    background: #93c5fd;
+    color: #1e3a8a;
+}
+
+.top-applicant-body {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.top-applicant-row .top-applicant-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+}
+
+.top-applicant-head strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.top-applicant-head span {
+    flex: 0 0 auto;
+    color: #0f172a;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.top-applicant-head span small {
+    margin-left: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.top-applicant-bar {
+    height: 6px;
+    background: #eef2f7;
+}
+
+.top-applicant-total {
+    margin-top: 0.25rem;
+    padding: 0.85rem 0.7rem 0;
 }

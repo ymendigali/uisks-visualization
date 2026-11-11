@@ -187,6 +187,24 @@ const HomePage: React.FC = () => {
     };
   }, [dashboardSummary, nationalMetrics, selectedRegion?.stats]);
 
+  // Tilt of the map, at most a few degrees, following the pointer over the map panel.
+  const handleMapTilt = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const map = event.currentTarget.querySelector<SVGSVGElement>('.map-svg');
+    if (!map) return;
+    const bounds = map.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    const inside = Math.abs(x) <= 0.5 && Math.abs(y) <= 0.5;
+    event.currentTarget.style.setProperty('--tilt-x', inside ? `${(-y * 6).toFixed(2)}deg` : '0deg');
+    event.currentTarget.style.setProperty('--tilt-y', inside ? `${(x * 8).toFixed(2)}deg` : '0deg');
+  };
+
+  const resetMapTilt = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.currentTarget.style.setProperty('--tilt-x', '0deg');
+    event.currentTarget.style.setProperty('--tilt-y', '0deg');
+  };
+
   const handleRegionSelect = (regionId: string) => {
     const nextRegionId: RegionId = selectedRegionId === regionId ? 'national' : (regionId as RegionId);
     setSelectedRegionId(nextRegionId);
@@ -322,6 +340,15 @@ const HomePage: React.FC = () => {
     <div className="home-page" data-testid="home-page">
       <section className="map-section">
         <div className="map-container">
+          <header className="home-hero">
+            <span className="home-hero-chip">
+              <span className="home-hero-dot" aria-hidden="true" />
+              {t('home_hero_chip')}
+            </span>
+            <h1 className="home-hero-title">{t('home_hero_title')}</h1>
+            <p className="home-hero-subtitle">{t('home_hero_subtitle')}</p>
+          </header>
+
           <section className="home-filter-bar" aria-label={t('map_overview_title')}>
             <div className="home-filter-group">
               <label htmlFor="home-filter-region">{t('map_overview_title')}</label>
@@ -381,7 +408,8 @@ const HomePage: React.FC = () => {
             </div>
           </section>
 
-          <div className="map-panel">
+          {/* The map tilts slightly towards the cursor (see .map-panel in HomePage.css). */}
+          <div className="map-panel" onPointerMove={handleMapTilt} onPointerLeave={resetMapTilt}>
             <KazakhstanMap
               selectedRegionId={selectedRegionId}
               onRegionSelect={handleRegionSelect}
@@ -395,7 +423,10 @@ const HomePage: React.FC = () => {
               <span className="map-tag">
                 {selectedRegion ? t('map_tag_selected') : t('map_tag_national')}
               </span>
-              <h2>{selectedRegion?.name ?? t('republic_kazakhstan')}</h2>
+              {/* Keyed so the name fades in anew when another region is picked. */}
+              <h2 key={selectedRegionId} className="map-info-title">
+                {selectedRegion?.name ?? t('republic_kazakhstan')}
+              </h2>
               <p className="map-info-subtitle">
                 {t('map_subtitle')}
               </p>

@@ -369,3 +369,183 @@
   margin: 1.5rem auto 0;
   padding: 0 1.5rem;
 }
+
+/* --- Эффекты главной страницы --- */
+
+/* Hero: headline with a slowly shifting gradient. */
+@keyframes hero-gradient {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes hero-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: center;
+  padding: 0.5rem 1rem 0;
+}
+
+.home-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+}
+
+.home-hero-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  animation: hero-dot 2s ease-out infinite;
+}
+
+.home-hero-title {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  background: linear-gradient(90deg, #0c224f, #2563eb, #7c3aed, #0ea5e9, #0c224f);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hero-gradient 12s ease-in-out infinite;
+}
+
+.home-hero-subtitle {
+  max-width: 680px;
+  margin: 0;
+  font-size: 1rem;
+  color: #475569;
+}
+
+/* Map: regions appear in a wave, the map tilts towards the cursor. */
+@keyframes region-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.map-panel {
+  perspective: 1400px;
+}
+
+.map-panel .map-svg {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.25s ease-out;
+  transform-style: preserve-3d;
+}
+
+.map-panel .region-group {
+  animation: region-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.map-panel .region-group:nth-child(4n + 1) { animation-delay: 0.05s; }
+.map-panel .region-group:nth-child(4n + 2) { animation-delay: 0.15s; }
+.map-panel .region-group:nth-child(4n + 3) { animation-delay: 0.25s; }
+.map-panel .region-group:nth-child(4n) { animation-delay: 0.35s; }
+
+/* The region under the cursor lifts and glows. */
+.map-panel .region-shape.hovered,
+.map-panel .region-shape.selected {
+  filter: drop-shadow(0 8px 14px rgba(30, 64, 175, 0.45));
+}
+
+/* Statistics panel: a light runs around its border; the region name fades in when changed. */
+@property --map-info-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes map-info-border {
+  to {
+    --map-info-angle: 360deg;
+  }
+}
+
+@keyframes map-info-title-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.map-info::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--map-info-angle),
+    transparent 0deg 240deg,
+    rgba(147, 197, 253, 0.9) 290deg,
+    rgba(196, 181, 253, 0.95) 320deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: map-info-border 6s linear infinite;
+  pointer-events: none;
+}
+
+.map-info-title {
+  animation: map-info-title-in 0.45s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-title,
+  .home-hero-dot,
+  .map-panel .region-group,
+  .map-info::before,
+  .map-info-title {
+    animation: none;
+  }
+
+  .map-panel .map-svg {
+    transform: none;
+  }
+}

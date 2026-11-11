@@ -178,6 +178,10 @@ const KazakhstanMap: React.FC<KazakhstanMapProps> = ({
             {!isCity && tooltipText && <title>{tooltipText}</title>}
           </path>
           {isCity && (
+            // Expanding ring around a city of republican significance (purely decorative).
+            <circle className="city-pulse" cx={feature.centroid[0]} cy={feature.centroid[1]} r={10} aria-hidden="true" />
+          )}
+          {isCity && (
             <circle
               className={clsx('city-marker', {
                 selected: isSelected,
