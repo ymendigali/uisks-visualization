@@ -261,7 +261,7 @@ const EmployeesPage: React.FC = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const { level, can } = useAccess();
-  const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
+  const exportHint = level === 'PREVIEW' ? t('export_hint_login') : t('export_hint_verified');
   const columnPickerRef = useRef<HTMLDivElement | null>(null);
 
   const regionNameById = useMemo(() => {
@@ -1070,7 +1070,7 @@ const EmployeesPage: React.FC = () => {
 
           <div className="employees-filter-actions">
             <button type="button" className="employees-primary-button" onClick={applyFilters}>
-              Применить
+              {t('filter_apply')}
             </button>
 
             <button type="button" className="employees-header-button employees-reset-button" onClick={resetFilters}>

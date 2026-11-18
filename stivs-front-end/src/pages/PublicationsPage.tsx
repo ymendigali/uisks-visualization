@@ -18,12 +18,17 @@ import {
 import KazakhstanMap from '../components/Home/KazakhstanMap';
 import HeatMapLegend from '../components/HeatMapLegend/HeatMapLegend';
 import { buildHeatClasses, HEAT_MAP_RAMP } from '../utils/heatClasses';
-import { mapRegionToId } from '../api/services';
+import { mapRegionToId, publicationsApi } from '../api/services';
 import { useLocalRegionSelection } from '../hooks/useLocalRegionSelection';
 import type { RegionId } from '../context/RegionContext';
 import { formatNumber } from '../utils/metrics';
 import './PublicationsPage.css';
-import type { FilterOptionCountString, PublicationsAnalyticsQuery, PublicationsSummary } from '../api/types';
+import type {
+  FilterOptionCountString,
+  PublicationsAnalyticsQuery,
+  PublicationsDistributions,
+  PublicationsSummary,
+} from '../api/types';
 import { usePublicationsAnalytics } from '../hooks/usePublicationsAnalytics';
 import { translatePriority } from '../utils/dataTranslations';
 import PageLoader from '../components/PageLoader/PageLoader';
@@ -200,7 +205,7 @@ const PublicationsPage: React.FC = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const { level, can } = useAccess();
-  const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
+  const exportHint = level === 'PREVIEW' ? t('export_hint_login') : t('export_hint_verified');
 
   const [yearBounds, setYearBounds] = useState<{ min: number; max: number }>(DEFAULT_YEAR_RANGE);
   const startYear = filters.startYear ?? yearBounds.min;
@@ -372,15 +377,60 @@ const PublicationsPage: React.FC = () => {
     [t],
   );
 
+  // The priority block has its own year and metric controls on top of the page filters.
+  const [priorityYear, setPriorityYear] = useState<string>('all');
+  const [priorityMetric, setPriorityMetric] = useState<RegionMetric>('publications');
+  const [priorityYearData, setPriorityYearData] = useState<PublicationsDistributions['priorities'] | null>(null);
+  const [priorityYearLoading, setPriorityYearLoading] = useState(false);
+
+  const priorityYearOptions = useMemo(() => {
+    const years: Array<{ value: string; label: string }> = [];
+    for (let year = endYear; year >= startYear; year -= 1) years.push({ value: String(year), label: String(year) });
+    return years;
+  }, [startYear, endYear]);
+
+  // A year outside the page's period is dropped back to "all years".
+  useEffect(() => {
+    if (priorityYear !== 'all' && (Number(priorityYear) < startYear || Number(priorityYear) > endYear)) {
+      setPriorityYear('all');
+    }
+  }, [priorityYear, startYear, endYear]);
+
+  const priorityQueryKey = priorityYear === 'all' ? null : JSON.stringify({ ...analyticsQuery, yearFrom: Number(priorityYear), yearTo: Number(priorityYear) });
+
+  useEffect(() => {
+    if (!priorityQueryKey) {
+      setPriorityYearData(null);
+      return;
+    }
+    const controller = new AbortController();
+    setPriorityYearLoading(true);
+    publicationsApi
+      .distributions(JSON.parse(priorityQueryKey) as PublicationsAnalyticsQuery, controller.signal)
+      .then((payload) => {
+        setPriorityYearData(payload.priorities);
+        setPriorityYearLoading(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setPriorityYearData([]);
+        setPriorityYearLoading(false);
+      });
+    return () => controller.abort();
+  }, [priorityQueryKey]);
+
+  const prioritySource = priorityYear === 'all' ? data?.distributions.priorities : priorityYearData;
+
   const priorityPerformance = useMemo(
     () =>
-      (data?.distributions.priorities ?? [])
-        .filter((item) => item.value > 0)
+      (prioritySource ?? [])
         .map((item) => {
           const fullName = translatePriority(item.priority, i18n.language);
-          return { label: fullName, short: item.short || fullName, value: item.value };
-        }),
-    [data?.distributions.priorities, i18n.language],
+          const value = priorityMetric === 'publications' ? item.value : item[priorityMetric];
+          return { label: fullName, short: item.short || fullName, value: Number(value) || 0 };
+        })
+        .filter((item) => item.value > 0),
+    [prioritySource, priorityMetric, i18n.language],
   );
 
   // Ranked bars for ~17–19 priorities: categories are named in full beside each bar
@@ -840,7 +890,39 @@ const PublicationsPage: React.FC = () => {
                 <h3>{t('publications_chart_priority_subtitle')}</h3>
                 <p>{t('publications_chart_priority_hint')}</p>
               </header>
-              {priorityRows.length === 0 ? (
+              <div className="priority-controls">
+                <label className="priority-year">
+                  <span>{t('publications_priority_year')}</span>
+                  <Select
+                    id="priority-year"
+                    value={priorityYear}
+                    onChange={(event) => setPriorityYear(event.target.value)}
+                  >
+                    <option value="all">{t('publications_priority_all_years')}</option>
+                    {priorityYearOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <div className="publications-map-switch priority-switch" role="group" aria-label={t('publications_heatmap_switch_label')}>
+                  {REGION_METRICS.map((metric) => (
+                    <button
+                      key={metric}
+                      type="button"
+                      className={priorityMetric === metric ? 'is-active' : undefined}
+                      aria-pressed={priorityMetric === metric}
+                      onClick={() => setPriorityMetric(metric)}
+                    >
+                      {regionMetricLabel(metric)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {priorityYearLoading ? (
+                <div className="publications-chart-empty">{t('publications_priority_loading')}</div>
+              ) : priorityRows.length === 0 ? (
                 <div className="publications-chart-empty">{t('publications_no_source_data')}</div>
               ) : (
                 <ol className="priority-rows">

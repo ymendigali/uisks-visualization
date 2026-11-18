@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import './Pagination.css';
 
@@ -24,6 +25,7 @@ const getPageItems = (page: number, totalPages: number): Array<number | 'gap'> =
 };
 
 const Pagination: React.FC<PaginationProps> = ({ page, totalPages, onChange, disabled = false }) => {
+  const { t } = useTranslation();
   const [jumpValue, setJumpValue] = useState('');
 
   const goTo = (next: number) => {
@@ -47,11 +49,11 @@ const Pagination: React.FC<PaginationProps> = ({ page, totalPages, onChange, dis
   }
 
   return (
-    <nav className="pagination" aria-label="Пагинация">
-      <button type="button" className="pagination-arrow" onClick={() => goTo(1)} disabled={disabled || page <= 1} aria-label="Первая страница">
+    <nav className="pagination" aria-label={t('pagination_label')}>
+      <button type="button" className="pagination-arrow" onClick={() => goTo(1)} disabled={disabled || page <= 1} aria-label={t('pagination_first')}>
         <ChevronsLeft size={16} />
       </button>
-      <button type="button" className="pagination-arrow" onClick={() => goTo(page - 1)} disabled={disabled || page <= 1} aria-label="Предыдущая страница">
+      <button type="button" className="pagination-arrow" onClick={() => goTo(page - 1)} disabled={disabled || page <= 1} aria-label={t('pagination_prev')}>
         <ChevronLeft size={16} />
       </button>
 
@@ -72,15 +74,15 @@ const Pagination: React.FC<PaginationProps> = ({ page, totalPages, onChange, dis
         ),
       )}
 
-      <button type="button" className="pagination-arrow" onClick={() => goTo(page + 1)} disabled={disabled || page >= totalPages} aria-label="Следующая страница">
+      <button type="button" className="pagination-arrow" onClick={() => goTo(page + 1)} disabled={disabled || page >= totalPages} aria-label={t('pagination_next')}>
         <ChevronRight size={16} />
       </button>
-      <button type="button" className="pagination-arrow" onClick={() => goTo(totalPages)} disabled={disabled || page >= totalPages} aria-label="Последняя страница">
+      <button type="button" className="pagination-arrow" onClick={() => goTo(totalPages)} disabled={disabled || page >= totalPages} aria-label={t('pagination_last')}>
         <ChevronsRight size={16} />
       </button>
 
       <form className="pagination-jump" onSubmit={handleJump}>
-        <label htmlFor="pagination-jump-input">Перейти</label>
+        <label htmlFor="pagination-jump-input">{t('pagination_jump')}</label>
         <input
           id="pagination-jump-input"
           type="number"

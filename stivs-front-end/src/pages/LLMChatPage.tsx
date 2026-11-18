@@ -12,6 +12,7 @@ import {
   RefreshCcw,
 } from 'lucide-react';
 import './LLMChatPage.css';
+import AiProjectsSection from '../components/AiProjects/AiProjectsSection';
 
 const CHAT_ENDPOINT = (import.meta.env.VITE_LLM_CHAT_ENDPOINT as string | undefined) ?? '/api/llm/jobs.php';
 const STATUS_ENDPOINT = (import.meta.env.VITE_LLM_STATUS_ENDPOINT as string | undefined) ?? '/api/llm/status.php';
@@ -671,6 +672,8 @@ const LLMChatPage: React.FC = () => {
           </div>
         </section>
       </div>
+
+      <AiProjectsSection />
     </div>
   );
 };

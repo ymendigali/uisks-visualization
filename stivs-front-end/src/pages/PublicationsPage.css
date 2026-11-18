@@ -1452,3 +1452,57 @@
     margin-top: 0.25rem;
     padding: 0.85rem 0.7rem 0;
 }
+
+/* Year filter and metric switch at the top of the priority block. */
+.priority-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin: 0.25rem 0 1rem;
+}
+
+.priority-year {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 160px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.priority-year select {
+  width: 100%;
+  border: 1px solid #e2e8f0;
+  background-color: #f1f5f9;
+  padding: 0.6rem 2.2rem 0.6rem 0.85rem;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* The map's switch, recoloured for a white card. */
+.publications-map-switch.priority-switch {
+  align-self: flex-end;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+
+.publications-map-switch.priority-switch button {
+  color: #475569;
+}
+
+.publications-map-switch.priority-switch button:hover:not(.is-active) {
+  color: #0f172a;
+  background: #e2e8f0;
+}
+
+.publications-map-switch.priority-switch button.is-active {
+  background: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
+}

@@ -344,7 +344,7 @@ const ProjectsPage: React.FC = () => {
 	const [isExporting, setIsExporting] = useState(false);
 	const [exportError, setExportError] = useState<string | null>(null);
 	const { level, can } = useAccess();
-	const exportHint = level === 'PREVIEW' ? 'Войдите в систему, чтобы выгружать отчёты' : 'Экспорт доступен верифицированным юридическим лицам';
+	const exportHint = level === 'PREVIEW' ? t('export_hint_login') : t('export_hint_verified');
 	const [currentPage, setCurrentPage] = useState(1);
 	const columnPickerRef = useRef<HTMLDivElement | null>(null);
 	const [openDropdown, setOpenDropdown] = useState<DropdownFilterKey | null>(null);
@@ -1099,7 +1099,7 @@ const ProjectsPage: React.FC = () => {
 
 				<div className="projects-filter-actions">
 					<button type="button" className="projects-primary-button" onClick={applyFilters}>
-						Применить
+						{t('filter_apply')}
 					</button>
 					<button type="button" className="projects-header-button projects-reset-button" onClick={resetFilters}>
 						{t('projects_button_reset_filters')}
