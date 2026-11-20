@@ -268,7 +268,8 @@ const parseWorkbookRows = (workbook, sourceFile) => {
     researcherIdWos: ["Researcher ID web of science"],
     citizenship: ["Гражданство"],
     department: ["Место работы"],
-    hIndex: ["H-index"]
+    // "H-index" in older exports; the 03.11.2026 export has "H-index Web science" (WoS, shown as "H-индекс WoS").
+    hIndex: ["H-index", "H-index Web science"]
   };
   for (const [field, aliases] of Object.entries(FIELD_HEADERS)) {
     if (hasHeader(aliases)) presentFields.add(field);
@@ -287,7 +288,7 @@ const parseWorkbookRows = (workbook, sourceFile) => {
       const scopusAuthorId = toScopusAuthorId(findField(row, ["Author ID SCOPUS"]));
       const researcherIdWos = toResearcherId(findField(row, ["Researcher ID web of science"]));
       const orcid = toStringValue(findField(row, ["ORCID ID"]));
-      const hIndexRaw = findField(row, ["H-index"]);
+      const hIndexRaw = findField(row, ["H-index", "H-index Web science"]);
       const hIndex = knownOrEmpty(hIndexRaw) === "" ? null : toNumber(hIndexRaw);
       const region = canonicalRegion(findField(row, ["Регион"]));
       const gender = toStringValue(findField(row, ["Gender"])) || toStringValue(findField(row, ["Пол"]));
