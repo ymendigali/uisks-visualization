@@ -46,6 +46,7 @@ const Header: React.FC = () => {
     { path: '/finances', label: t('finances_page_title') },
     { path: '/publications', label: t('publications_page_title') },
     { path: '/metrics', label: t('metrics_page_title') },
+    { path: '/procurement', label: t('procurement_page_title') },
     { path: '/assistant', label: t('llm_chat_nav_label') },
   ], [t]);
 

@@ -15,6 +15,7 @@ import RegistrationPage from './pages/RegistrationPage';
 import AdminAuthPage from './pages/AdminAuthPage';
 import TeamPage from './pages/TeamPage';
 import LLMChatPage from './pages/LLMChatPage';
+import ProcurementPage from './pages/ProcurementPage';
 import RequireAccess from './components/Access/RequireAccess';
 import './App.css';
 
@@ -29,6 +30,7 @@ const App: React.FC = () => {
         <Route path="publications" element={<RequireAccess title="Результативность"><PublicationsPage /></RequireAccess>} />
         <Route path="finances" element={<RequireAccess title="Финансы"><FinancesPage /></RequireAccess>} />
         <Route path="metrics" element={<RequireAccess title="Научный профиль регионов Казахстана"><MetricsPage /></RequireAccess>} />
+        <Route path="procurement" element={<RequireAccess title="Карта Закупок ТРУ"><ProcurementPage /></RequireAccess>} />
         <Route path="team" element={<TeamPage />} />
         <Route path="assistant" element={<RequireAccess title="AI-справки"><LLMChatPage /></RequireAccess>} />
         <Route path="login" element={<LoginPage />} />

@@ -15,6 +15,8 @@ interface KazakhstanMapProps {
   useShortLabels?: boolean;
   showLabels?: boolean;
   showCityLabels?: boolean;
+  // Optional value pill over each region (e.g. "3 928") with a caption under it; clicking it selects the region.
+  getRegionBadge?: (regionId: string) => { value: string; label?: string } | undefined;
 }
 
 type MapFeature = {
@@ -35,6 +37,7 @@ const KazakhstanMap: React.FC<KazakhstanMapProps> = ({
   useShortLabels = true,
   showLabels = true,
   showCityLabels = true,
+  getRegionBadge,
 }) => {
   const [hoveredRegion, setHoveredRegion] = useState<string | null>(null);
   const [featureCollection, setFeatureCollection] = useState<FeatureCollection | null>(null);
@@ -274,6 +277,39 @@ const KazakhstanMap: React.FC<KazakhstanMapProps> = ({
         {regionFeatures.map(renderFeature)}
         {cityFeatures.map(renderFeature)}
       </g>
+      {getRegionBadge && (
+        <g className="map-badges">
+          {mapFeatures.map((feature) => {
+            const badge = getRegionBadge(feature.id);
+            if (!badge) return null;
+            const isCity = feature.type === 'city';
+            const width = Math.max(30, badge.value.length * 7.4 + 18);
+            const height = 22;
+            // Cities: the pill sits above the marker; regions: on the label point.
+            const cx = isCity ? feature.centroid[0] : feature.label[0];
+            const top = isCity ? feature.centroid[1] - 14 - height : feature.label[1] - height / 2 - 6;
+            return (
+              <g
+                key={`badge-${feature.id}`}
+                className={clsx('map-badge', { selected: feature.id === selectedRegionId, city: isCity })}
+                onClick={() => handleSelect(feature.id)}
+                onMouseEnter={() => setHoveredRegion(feature.id)}
+                onMouseLeave={() => setHoveredRegion(null)}
+              >
+                <rect x={cx - width / 2} y={top} width={width} height={height} rx={height / 2} />
+                <text x={cx} y={top + height / 2 + 4} className="map-badge-value">
+                  {badge.value}
+                </text>
+                {badge.label && (
+                  <text x={cx} y={top + height + 12} className="map-badge-label">
+                    {badge.label}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      )}
     </svg>
   );
 };
