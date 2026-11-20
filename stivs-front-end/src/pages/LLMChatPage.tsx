@@ -517,6 +517,8 @@ const LLMChatPage: React.FC = () => {
 
   return (
     <div className="llm-chat-page">
+      <AiProjectsSection />
+
       <section className="llm-hero">
         <div className="llm-hero-header">
           <p className="llm-kicker">{t('llm_chat_kicker')}</p>
@@ -672,8 +674,6 @@ const LLMChatPage: React.FC = () => {
           </div>
         </section>
       </div>
-
-      <AiProjectsSection />
     </div>
   );
 };

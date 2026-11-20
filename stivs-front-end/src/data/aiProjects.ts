@@ -18,10 +18,14 @@ export interface AiProject {
 
 export type AiProjectField = Exclude<keyof AiProject, 'title'>;
 
+// Stage per project (same order in every language), read from "Сроки реализации" / "Достигнутые результаты".
+export type AiProjectStage = 'live' | 'pilot' | 'dev';
+export const AI_PROJECT_STAGES: AiProjectStage[] = ['pilot', 'pilot', 'pilot', 'pilot', 'dev', 'live'];
+
 interface AiProjectsContent {
   heading: string;
   appendix: string;
-  labels: Record<AiProjectField, string> & { download: string; expand: string; collapse: string };
+  labels: Record<AiProjectField, string> & { download: string; projects: string; stages: Record<AiProjectStage, string> };
   projects: AiProject[];
 }
 
@@ -50,8 +54,8 @@ export const AI_PROJECTS: Record<AiProjectLang, AiProjectsContent> = {
       results: 'Достигнутые результаты',
       prospects: 'Перспективы практического применения',
       download: 'Скачать приложение (DOCX)',
-      expand: 'Подробнее',
-      collapse: 'Свернуть',
+      projects: 'проектов',
+      stages: { live: 'В эксплуатации', pilot: 'Апробация', dev: 'В разработке' },
     },
     projects: [
       {
@@ -135,8 +139,8 @@ export const AI_PROJECTS: Record<AiProjectLang, AiProjectsContent> = {
       results: 'Қол жеткізілген нәтижелер',
       prospects: 'Тәжірибеде қолдану перспективалары',
       download: 'Қосымшаны жүктеп алу (DOCX)',
-      expand: 'Толығырақ',
-      collapse: 'Жасыру',
+      projects: 'жоба',
+      stages: { live: 'Пайдалануда', pilot: 'Сынақтан өтуде', dev: 'Әзірленуде' },
     },
     projects: [
       {
@@ -220,8 +224,8 @@ export const AI_PROJECTS: Record<AiProjectLang, AiProjectsContent> = {
       results: 'Results achieved',
       prospects: 'Prospects for practical use',
       download: 'Download appendix (DOCX)',
-      expand: 'Details',
-      collapse: 'Collapse',
+      projects: 'projects',
+      stages: { live: 'In operation', pilot: 'Pilot', dev: 'In development' },
     },
     projects: [
       {
