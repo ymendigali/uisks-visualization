@@ -21,6 +21,7 @@ import type {
   PublicationFilterOptions,
   PublicationFilterMeta,
   PublicationsAnalyticsFilterOptions,
+  OrganizationPublicationsReport,
   PublicationsAnalyticsQuery,
   PublicationsDistributions,
   PublicationsRegionItem,
@@ -383,6 +384,10 @@ export const publicationsApi = {
 
   analyticsFilters(signal?: AbortSignal) {
     return apiRequest<PublicationsAnalyticsFilterOptions>('/api/publications/analytics-filters', { signal });
+  },
+
+  organizations(signal?: AbortSignal) {
+    return apiRequest<OrganizationPublicationsReport>('/api/publications/organizations', { signal });
   },
 };
 

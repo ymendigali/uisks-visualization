@@ -31,6 +31,8 @@ import { DashboardService } from "./application/use-cases/dashboard/DashboardSer
 import { PostgresProjectRepository } from "./infrastructure/repositories/postgres/PostgresProjectRepository";
 import { PostgresEmployeeRepository } from "./infrastructure/repositories/postgres/PostgresEmployeeRepository";
 import { PostgresProjectResultRepository } from "./infrastructure/repositories/postgres/PostgresProjectResultRepository";
+import { PostgresOrganizationPublicationRepository } from "./infrastructure/repositories/postgres/PostgresOrganizationPublicationRepository";
+import { buildOrganizationPublicationRoutes } from "./api/routes/organizationPublicationRoutes";
 
 export const buildApp = (): express.Express => {
   const app = express();
@@ -59,6 +61,7 @@ export const buildApp = (): express.Express => {
   const projectRepository = new PostgresProjectRepository(usersDbPool, env.USERS_PROJECTS_TABLE);
   const employeeRepository = new PostgresEmployeeRepository(usersDbPool, env.USERS_EMPLOYEES_TABLE);
   const projectResultRepository = new PostgresProjectResultRepository(usersDbPool, env.USERS_PROJECT_RESULTS_TABLE);
+  const organizationPublicationRepository = new PostgresOrganizationPublicationRepository(usersDbPool, env.USERS_ORG_PUBLICATIONS_TABLE);
 
   const projectService = new ProjectService(projectRepository);
   const employeeService = new EmployeeService(employeeRepository);
@@ -80,6 +83,8 @@ export const buildApp = (): express.Express => {
   app.use("/api/v1/projects", listAccessMiddleware("projects", userRepository, exportLimiter), buildProjectRoutes(projectService, jwtService, tokenBlacklist));
   app.use("/api/v1/employees", listAccessMiddleware("employees", userRepository, exportLimiter), buildEmployeeRoutes(employeeService, jwtService, tokenBlacklist));
   // Closed for anonymous visitors (spec §4: "Остальные разделы закрыть").
+  // Mounted before the publications router, whose "/:id" route would otherwise catch "/organizations".
+  app.use("/api/v1/publications/organizations", requirePermission("view_full"), buildOrganizationPublicationRoutes(organizationPublicationRepository));
   app.use("/api/v1/publications", requirePermission("view_full"), buildPublicationRoutes(publicationService, jwtService, tokenBlacklist));
   app.use("/api/v1/finances", requirePermission("view_full"), buildFinanceRoutes(financeService, jwtService, tokenBlacklist));
   app.use("/api/v1/dashboard", buildDashboardRoutes(dashboardService));

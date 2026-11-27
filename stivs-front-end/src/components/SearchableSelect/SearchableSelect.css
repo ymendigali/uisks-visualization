@@ -81,3 +81,13 @@
   font-size: 0.75rem;
   color: #94a3b8;
 }
+
+/* Rendered in a portal on document.body; positioned by the component. */
+.searchable-select-panel--floating {
+  position: fixed;
+  z-index: 1000;
+  top: auto;
+  right: auto;
+  min-width: 220px;
+  box-sizing: border-box;
+}

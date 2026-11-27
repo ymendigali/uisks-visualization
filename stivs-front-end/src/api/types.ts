@@ -409,3 +409,36 @@ export interface PublicationsAnalyticsFilterOptions {
   region: FilterOptionCountString[];
   yearRange: { min: number | null; max: number | null };
 }
+
+// GET /api/v1/publications/organizations: articles, citations and authors per organization (one period).
+export interface OrganizationPublication {
+  id: number;
+  nameRu: string;
+  nameKk: string;
+  nameEn: string;
+  articles: number;
+  citations: number;
+  authors: number;
+  region: string; // canonical map name, e.g. "Город Алматы"
+  regionRu: string;
+  regionKk: string;
+  regionEn: string;
+}
+
+export interface OrganizationPublicationRegion {
+  region: string;
+  regionRu: string;
+  regionKk: string;
+  regionEn: string;
+  organizations: number;
+  articles: number;
+  citations: number;
+  authors: number;
+}
+
+export interface OrganizationPublicationsReport {
+  period: string;
+  totals: { organizations: number; articles: number; citations: number; authors: number };
+  regions: OrganizationPublicationRegion[];
+  items: OrganizationPublication[];
+}

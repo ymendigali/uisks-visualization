@@ -531,3 +531,57 @@
     transition: none;
   }
 }
+
+/* Value pills follow the active tab's colour. */
+.proc-map-canvas .map-badge rect {
+  fill: var(--proc-accent, #1d6ff2);
+  transition: fill 0.2s ease;
+}
+
+.proc-map-canvas .map-badge:hover rect,
+.proc-map-canvas .map-badge.selected rect {
+  fill: var(--proc-accent-dark, #0b3fb3);
+}
+
+.proc-map-canvas .region-shape {
+  transition: fill 0.25s ease;
+}
+
+/* Legend under the map: the shared component is styled for dark panels, recolour it. */
+.map-heat-legend.proc-legend {
+  margin-top: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.proc-legend .map-heat-legend-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.proc-legend .map-heat-legend-scale {
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 6px;
+}
+
+.proc-legend .map-heat-legend-step {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.proc-legend .map-heat-legend-swatch {
+  height: 12px;
+  border-radius: 4px;
+}
+
+.proc-legend .map-heat-legend-step--zero .map-heat-legend-swatch {
+  border: 1px solid #cbd5e1;
+}
+
+.proc-legend .map-heat-legend-empty {
+  color: #64748b;
+}

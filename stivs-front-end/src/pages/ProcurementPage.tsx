@@ -19,6 +19,8 @@ import KazakhstanMap from '../components/Home/KazakhstanMap';
 import { regionsData } from '../components/Home/regionsData';
 import PeriodRangeFilter from '../components/PeriodRangeFilter/PeriodRangeFilter';
 import Select from '../components/Select/Select';
+import HeatMapLegend from '../components/HeatMapLegend/HeatMapLegend';
+import { buildHeatClasses } from '../utils/heatClasses';
 import { formatNumber } from '../utils/metrics';
 import { translatePriority } from '../utils/dataTranslations';
 import {
@@ -57,6 +59,15 @@ const DEFAULT_FILTERS: Filters = {
 };
 
 const ZOOM_STEPS = [1, 1.25, 1.5, 1.75, 2, 2.5];
+
+// Each tab has its own colour ramp (light → dark); the map, value pills and legend all use it.
+const METRIC_RAMPS: Record<Metric, string[]> = {
+  contests: ['#dbeafe', '#93c5fd', '#60a5fa', '#2563eb', '#1e3a8a'],
+  equipment: ['#ccfbf1', '#5eead4', '#14b8a6', '#0f766e', '#134e4a'],
+  suppliers: ['#ede9fe', '#c4b5fd', '#a78bfa', '#7c3aed', '#4c1d95'],
+  customers: ['#ffedd5', '#fdba74', '#fb923c', '#ea580c', '#9a3412'],
+};
+const ZERO_FILL = '#eef2f7';
 
 interface RegionTotals {
   amount: number;
@@ -168,19 +179,19 @@ const ProcurementPage: React.FC = () => {
     [byRegion, metric],
   );
 
+  // Quantile colour classes over the regions' values for the current tab and filters.
+  const heatClasses = useMemo(
+    () => buildHeatClasses(ranking.map((row) => row.value), METRIC_RAMPS[metric]),
+    [ranking, metric],
+  );
+
   const getRegionFill = useCallback(
     (regionId: string) => {
-      const max = Math.max(1, ...ranking.map((row) => row.value));
       const value = metricValue(byRegion.get(regionId) ?? emptyTotals(), metric);
-      const share = value / max;
-      // Light-to-deep blue ramp, as in the mockup.
-      if (share > 0.75) return '#2f74e8';
-      if (share > 0.5) return '#5b95ee';
-      if (share > 0.25) return '#8db6f3';
-      if (share > 0) return '#bcd5f8';
-      return '#e2ecfb';
+      if (!heatClasses || value <= 0) return ZERO_FILL;
+      return METRIC_RAMPS[metric][heatClasses.classOf(value)];
     },
-    [byRegion, metric, ranking],
+    [byRegion, heatClasses, metric],
   );
 
   const getRegionTooltip = useCallback(
@@ -284,7 +295,11 @@ const ProcurementPage: React.FC = () => {
       </section>
 
       <div className="proc-main">
-        <section ref={mapPanelRef} className={isFullscreen ? 'proc-map-card is-fullscreen' : 'proc-map-card'}>
+        <section
+          ref={mapPanelRef}
+          className={isFullscreen ? 'proc-map-card is-fullscreen' : 'proc-map-card'}
+          style={{ '--proc-accent': METRIC_RAMPS[metric][3], '--proc-accent-dark': METRIC_RAMPS[metric][4] } as React.CSSProperties}
+        >
           <div className="proc-map-toolbar">
             <button
               type="button"
@@ -345,6 +360,14 @@ const ProcurementPage: React.FC = () => {
                 showCityLabels={false}
               />
             </div>
+            <HeatMapLegend
+              className="proc-legend"
+              title={t(`procurement_legend_${metric}`)}
+              classes={heatClasses}
+              format={(value) => formatNumber(value)}
+              emptyLabel={t('procurement_empty')}
+              zeroStep={{ color: ZERO_FILL, label: t('procurement_legend_zero') }}
+            />
 
           </div>
 

@@ -1,0 +1,361 @@
+.orgpub {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.orgpub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.orgpub-header h3 {
+  margin: 0 0 0.25rem;
+}
+
+.orgpub-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.orgpub-region-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.orgpub-region-chip:hover {
+  background: #dbeafe;
+}
+
+/* --- Totals --- */
+
+.orgpub-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.orgpub-kpi {
+  --kpi: #2563eb;
+  padding: 0.85rem 1rem;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--kpi) 7%, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--kpi) 18%, #ffffff);
+}
+
+.orgpub-kpi--organizations { --kpi: #0f766e; }
+.orgpub-kpi--articles { --kpi: #2563eb; }
+.orgpub-kpi--citations { --kpi: #7c3aed; }
+.orgpub-kpi--authors { --kpi: #db2777; }
+
+.orgpub-kpi dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.orgpub-kpi dt svg {
+  color: var(--kpi);
+}
+
+.orgpub-kpi dd {
+  margin: 0.3rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Regions + table --- */
+
+.orgpub-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.orgpub-regions h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: #334155;
+}
+
+.orgpub-regions ol {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  max-height: 640px;
+  overflow-y: auto;
+}
+
+.orgpub-region {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 0.5rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.orgpub-region:hover {
+  background: #f1f5f9;
+}
+
+.orgpub-region.is-active {
+  background: #dbeafe;
+}
+
+.orgpub-region-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.orgpub-region-value {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.orgpub-region-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: #eef2f7;
+  overflow: hidden;
+}
+
+.orgpub-region-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #60a5fa, #1d4ed8);
+}
+
+.orgpub-region-meta {
+  grid-column: 1 / -1;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.orgpub-table-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.orgpub-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.orgpub-search > svg {
+  position: absolute;
+  left: 0.8rem;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.orgpub-search input {
+  width: 100%;
+  padding: 0.65rem 2.4rem 0.65rem 2.3rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  font: inherit;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.orgpub-search input:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.orgpub-search-clear {
+  position: absolute;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #334155;
+  cursor: pointer;
+}
+
+.orgpub-search-clear:hover {
+  background: #cbd5e1;
+}
+
+.orgpub-table-scroll {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.orgpub-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.orgpub-table th {
+  position: sticky;
+  top: 0;
+  padding: 0.6rem 0.6rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.orgpub-table td {
+  padding: 0.6rem 0.6rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #0f172a;
+  vertical-align: top;
+}
+
+.orgpub-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+.orgpub-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.orgpub-rank {
+  width: 2.5rem;
+  color: #94a3b8;
+  font-weight: 700;
+  text-align: center !important;
+}
+
+.orgpub-num {
+  width: 1%;
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+td.orgpub-num {
+  font-weight: 600;
+}
+
+.orgpub-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.orgpub-sort svg {
+  opacity: 0;
+}
+
+.orgpub-sort:hover svg {
+  opacity: 0.4;
+}
+
+.orgpub-sort.is-active {
+  color: #1d4ed8;
+}
+
+.orgpub-sort.is-active svg {
+  opacity: 1;
+}
+
+.orgpub-org-name {
+  display: block;
+  min-width: 200px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.orgpub-org-region {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.orgpub-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.orgpub-more {
+  padding: 0.5rem 1rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.orgpub-more:hover {
+  background: #dbeafe;
+}
+
+@media (max-width: 1100px) {
+  .orgpub-body {
+    grid-template-columns: 1fr;
+  }
+
+  .orgpub-regions ol {
+    max-height: 320px;
+  }
+
+  .orgpub-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
