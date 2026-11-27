@@ -66,6 +66,13 @@ export const buildPublicationRoutes = (
   );
 
   router.get(
+    "/trl",
+    asyncHandler(async (req, res) => {
+      res.status(200).json(await publicationService.getTrl(readAnalyticsFilters(req.query as Record<string, unknown>)));
+    })
+  );
+
+  router.get(
     "/distributions",
     asyncHandler(async (req, res) => {
       const distributions = await publicationService.getDistributions(

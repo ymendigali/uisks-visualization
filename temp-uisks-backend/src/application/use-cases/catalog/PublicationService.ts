@@ -152,6 +152,11 @@ const countValues = (values: string[]): FilterOptionCountString[] => {
 
 const round2 = (value: number): number => Number(value.toFixed(2));
 
+export interface PublicationsTrl {
+  items: Array<{ year: number; low: number; mid: number; high: number }>;
+  unknown: number;
+}
+
 export class PublicationService {
   constructor(
     private readonly publicationRepository: PublicationRepository,
@@ -202,6 +207,31 @@ export class PublicationService {
       patents: sum((item) => item.patents),
       implementations: sum((item) => item.implementations),
       projects: items.length
+    };
+  }
+
+  // Projects by start year in three technology readiness groups (TRL 1–3, 4–6, 7–9).
+  // Projects without a TRL are only counted in "unknown".
+  async getTrl(filters: PublicationAnalyticsFilters): Promise<PublicationsTrl> {
+    const items = await this.getAnalyticsItems(filters);
+    const years = new Map<number, { low: number; mid: number; high: number }>();
+    let unknown = 0;
+    for (const item of items) {
+      if (item.trl === null || item.startYear === null) {
+        unknown += 1;
+        continue;
+      }
+      const current = years.get(item.startYear) ?? { low: 0, mid: 0, high: 0 };
+      if (item.trl <= 3) current.low += 1;
+      else if (item.trl <= 6) current.mid += 1;
+      else current.high += 1;
+      years.set(item.startYear, current);
+    }
+    return {
+      items: Array.from(years.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([year, groups]) => ({ year, ...groups })),
+      unknown
     };
   }
 

@@ -24,4 +24,6 @@ export interface ProjectResult {
   classifierL3: string;
   mrnti: string;
   status: string;
+  // Technology readiness level 1–9 (highest stated); null when the source has none.
+  trl: number | null;
 }

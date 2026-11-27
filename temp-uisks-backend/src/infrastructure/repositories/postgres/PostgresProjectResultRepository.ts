@@ -26,6 +26,7 @@ type ProjectResultRow = {
   classifier_l3: string | null;
   mrnti: string | null;
   status: string | null;
+  trl: number | null;
 };
 
 const toQualifiedTable = (value: string): string => {
@@ -69,12 +70,23 @@ export class PostgresProjectResultRepository implements ProjectResultRepository 
       return [];
     }
 
+    // "trl" is added by scripts/update-project-results-trl-xlsx.mjs; older databases lack it.
+    const trlColumn = await this.pool.query<{ exists: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM information_schema.columns
+         WHERE table_name = $1 AND column_name = 'trl'
+       ) AS exists`,
+      [this.qualifiedTable.split(".").pop()?.replace(/"/g, "") ?? ""]
+    );
+    const trlSelect = trlColumn.rows[0]?.exists ? "trl" : "NULL::smallint AS trl";
+
     const result = await this.pool.query<ProjectResultRow>(`
       SELECT
         irn, financing_type, applicant, customer, region, period, start_year, end_year, contest, priority,
         domestic_publications, foreign_publications, wos_publications, scopus_publications, patents, implementations,
         classifier_l1, classifier_l2, classifier_l3, mrnti, status,
-        excel_data->>'Приоритетное направление (Сокращенный)' AS priority_short
+        excel_data->>'Приоритетное направление (Сокращенный)' AS priority_short,
+        ${trlSelect}
       FROM ${this.qualifiedTable}
       ORDER BY irn
     `);
@@ -101,7 +113,8 @@ export class PostgresProjectResultRepository implements ProjectResultRepository 
       classifierL2: toText(row.classifier_l2),
       classifierL3: toText(row.classifier_l3),
       mrnti: toText(row.mrnti),
-      status: toText(row.status)
+      status: toText(row.status),
+      trl: row.trl === null || row.trl === undefined ? null : Number(row.trl)
     }));
   }
 }

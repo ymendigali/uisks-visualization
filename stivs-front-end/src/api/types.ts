@@ -442,3 +442,9 @@ export interface OrganizationPublicationsReport {
   regions: OrganizationPublicationRegion[];
   items: OrganizationPublication[];
 }
+
+// GET /api/v1/publications/trl: projects by start year in TRL groups 1–3 / 4–6 / 7–9.
+export interface PublicationsTrl {
+  items: Array<{ year: number; low: number; mid: number; high: number }>;
+  unknown: number; // projects without a TRL
+}

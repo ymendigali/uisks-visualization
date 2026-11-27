@@ -1,18 +1,35 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Layers, ShieldCheck, Sparkles, Mail } from 'lucide-react';
+import { BarChart3, Database, Map, Settings, Users } from 'lucide-react';
 import './TeamPage.css';
 
 type Lang = 'ru' | 'kk' | 'en';
+type Text = Record<Lang, string>;
 
 type TeamMember = {
   name: string;
-  role: Record<Lang, string>;
-  focus: Record<Lang, string>;
+  role: Text;
+  focus: Text;
   tags: string[];
 };
 
-const team: TeamMember[] = [
+// Texts from «Роли сотрудников в Проекте_25112026.docx»; KK and EN are translations.
+const ROLE_FULLSTACK: Text = { ru: 'Ведущий Full-Stack разработчик', kk: 'Жетекші Full-Stack әзірлеуші', en: 'Senior full-stack developer' };
+const FOCUS_FULLSTACK: Text = {
+  ru: 'Осуществляет комплексную разработку системы визуализации и реализует функциональные разделы.',
+  kk: 'Визуализация жүйесін кешенді әзірлеуді жүзеге асырады және функционалдық бөлімдерді іске асырады.',
+  en: 'Carries out end-to-end development of the visualization system and builds its functional sections.',
+};
+const ROLE_ANALYST: Text = { ru: 'Бизнес-аналитик', kk: 'Бизнес-талдаушы', en: 'Business analyst' };
+const FOCUS_ANALYST: Text = {
+  ru: 'Определяет направления развития продукта и формирует бизнес-требования, тестирует функциональность.',
+  kk: 'Өнімнің даму бағыттарын айқындайды, бизнес-талаптарды қалыптастырады және функционалды тестілейді.',
+  en: 'Defines product development directions, shapes business requirements and tests the functionality.',
+};
+const TAGS_FULLSTACK = ['Full-Stack Development', 'System Architecture', 'Integration'];
+const TAGS_ANALYST = ['Product Management', 'Business Analysis', 'Product Development'];
+
+const coreTeam: TeamMember[] = [
   {
     name: 'Джолдасов Айдос Абдисалимович',
     role: {
@@ -53,136 +70,192 @@ const team: TeamMember[] = [
   },
   {
     name: 'Мендигали Ерсұлтан Ерланұлы',
-    role: { ru: 'Ведущий Full-Stack разработчик', kk: 'Жетекші Full-Stack әзірлеуші', en: 'Senior full-stack developer' },
-    focus: {
-      ru: 'Осуществляет комплексную разработку системы визуализации и реализует функциональные разделы.',
-      kk: 'Визуализация жүйесін кешенді әзірлеуді жүзеге асырады және функционалдық бөлімдерді іске асырады.',
-      en: 'Carries out end-to-end development of the visualization system and builds its functional sections.',
-    },
-    tags: ['Full-Stack Development', 'System Architecture', 'Integration'],
-  },
-  {
-    name: 'Джумагалиева Асылзада Нурлановна',
-    role: { ru: 'Бизнес-аналитик', kk: 'Бизнес-талдаушы', en: 'Business analyst' },
-    focus: {
-      ru: 'Определяет направления развития продукта и формирует бизнес-требования, тестирует функциональность.',
-      kk: 'Өнімнің даму бағыттарын айқындайды, бизнес-талаптарды қалыптастырады және функционалды тестілейді.',
-      en: 'Defines product development directions, shapes business requirements and tests the functionality.',
-    },
-    tags: ['Product Management', 'Business Analysis', 'Product Development'],
+    role: ROLE_FULLSTACK,
+    focus: FOCUS_FULLSTACK,
+    tags: TAGS_FULLSTACK,
   },
 ];
 
-const TEAM_SECTION: Record<Lang, { title: string; desc: string }> = {
-  ru: { title: 'Команда проекта', desc: 'Люди, которые придумали, развивают и поддерживают систему.' },
-  kk: { title: 'Жоба командасы', desc: 'Жүйені ойлап тапқан, дамытып және қолдап отырған адамдар.' },
-  en: { title: 'Project team', desc: 'The people who conceived, develop and support the system.' },
+// Shown as one wide card under the four above, as in the mockup.
+const analystsCard: TeamMember = {
+  name: 'Джумагалиева Асылзада Нурлановна, Кулбулова Юлия',
+  role: ROLE_ANALYST,
+  focus: FOCUS_ANALYST,
+  tags: TAGS_ANALYST,
 };
+
+const procurementTeam: TeamMember[] = [
+  { name: 'Оразбек Рустем Муратұлы', role: ROLE_FULLSTACK, focus: FOCUS_FULLSTACK, tags: TAGS_FULLSTACK },
+  { name: 'Оракбаева Гулдана', role: ROLE_ANALYST, focus: FOCUS_ANALYST, tags: TAGS_ANALYST },
+];
+
+const TEXT = {
+  kicker: { ru: 'Наша команда', kk: 'Біздің команда', en: 'Our team' },
+  title: { ru: 'Команда ЕИСНК', kk: 'БИАЖ командасы', en: 'UISKS Team' },
+  intro: {
+    ru: 'Профессионалы, которые создают и развивают единую информационную систему сферы науки Казахстана. Мы объединяем экспертизу, технологии и знания для поддержки научной деятельности.',
+    kk: 'Қазақстанның ғылым саласының бірыңғай ақпараттық жүйесін құрып, дамытып отырған мамандар. Ғылыми қызметті қолдау үшін сараптаманы, технологиялар мен білімді біріктіреміз.',
+    en: "Professionals who build and develop the unified information system of Kazakhstan's science sector. We bring together expertise, technology and knowledge to support research.",
+  },
+  coreTitle: {
+    ru: 'Управление, разработка и развитие информационной системы',
+    kk: 'Ақпараттық жүйені басқару, әзірлеу және дамыту',
+    en: 'Management, development and evolution of the information system',
+  },
+  coreDesc: {
+    ru: 'Стратегическое управление проектом, системный анализ и техническая реализация информационной системы.',
+    kk: 'Жобаны стратегиялық басқару, жүйелік талдау және ақпараттық жүйені техникалық іске асыру.',
+    en: 'Strategic project management, systems analysis and technical implementation of the information system.',
+  },
+  procurementTitle: { ru: 'Карта Закупки ТРУ', kk: 'ТЖҚ сатып алу картасы', en: 'Procurement Map' },
+  procurementDesc: {
+    ru: 'Функциональный раздел для анализа закупок товаров, работ и услуг (ТРУ) в сфере науки. Обеспечивает визуализацию закупок, анализ поставщиков и заказчиков.',
+    kk: 'Ғылым саласындағы тауарлар, жұмыстар және қызметтер (ТЖҚ) сатып алуын талдауға арналған функционалдық бөлім. Сатып алуларды визуализациялауды, жеткізушілер мен тапсырыс берушілерді талдауды қамтамасыз етеді.',
+    en: 'A functional section for analysing procurement of goods, works and services in science. It visualises procurement and analyses suppliers and customers.',
+  },
+  procurementTeam: { ru: 'Команда разработки раздела', kk: 'Бөлімді әзірлеу командасы', en: 'Section development team' },
+  howTitle: { ru: 'Как мы работаем', kk: 'Қалай жұмыс істейміз', en: 'How we work' },
+  howDesc: {
+    ru: 'Объединяем экспертизу, научные данные и современные технологии для создания удобной и полезной информационной системы.',
+    kk: 'Ыңғайлы әрі пайдалы ақпараттық жүйе құру үшін сараптаманы, ғылыми деректерді және заманауи технологияларды біріктіреміз.',
+    en: 'We combine expertise, research data and modern technology to build a convenient and useful information system.',
+  },
+} satisfies Record<string, Text>;
+
+const HOW_WE_WORK: Array<{ Icon: typeof Database; title: Text; text: Text }> = [
+  {
+    Icon: Database,
+    title: { ru: 'Научные данные', kk: 'Ғылыми деректер', en: 'Research data' },
+    text: {
+      ru: 'Работаем с актуальными данными из надёжных источников и обеспечиваем их качество.',
+      kk: 'Сенімді дереккөздерден алынған өзекті деректермен жұмыс істейміз және олардың сапасын қамтамасыз етеміз.',
+      en: 'We work with up-to-date data from reliable sources and ensure its quality.',
+    },
+  },
+  {
+    Icon: Settings,
+    title: { ru: 'Разработка и интеграция', kk: 'Әзірлеу және интеграция', en: 'Development and integration' },
+    text: {
+      ru: 'Создаём функциональные решения и интегрируем данные из различных систем.',
+      kk: 'Функционалдық шешімдер жасаймыз және әртүрлі жүйелердің деректерін біріктіреміз.',
+      en: 'We build functional solutions and integrate data from different systems.',
+    },
+  },
+  {
+    Icon: BarChart3,
+    title: { ru: 'Аналитика и визуализация', kk: 'Талдау және визуализация', en: 'Analytics and visualization' },
+    text: {
+      ru: 'Преобразуем данные в понятные показатели и инструменты для принятия решений.',
+      kk: 'Деректерді түсінікті көрсеткіштерге және шешім қабылдау құралдарына айналдырамыз.',
+      en: 'We turn data into clear indicators and decision-making tools.',
+    },
+  },
+  {
+    Icon: Users,
+    title: { ru: 'Развитие системы', kk: 'Жүйені дамыту', en: 'System evolution' },
+    text: {
+      ru: 'Постоянно совершенствуем функциональность с учётом потребностей пользователей.',
+      kk: 'Пайдаланушылардың қажеттіліктерін ескере отырып, функционалды үнемі жетілдіреміз.',
+      en: 'We keep improving the functionality based on what users need.',
+    },
+  },
+];
 
 const toLang = (language: string): Lang => {
   const code = language.slice(0, 2);
   return code === 'kk' || code === 'en' ? code : 'ru';
 };
 
-// "Джолдасов Айдос Абдисалимович" -> "ДА".
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
+const Tags: React.FC<{ tags: string[] }> = ({ tags }) => (
+  <div className="team-card-stack">
+    {tags.map((tag) => (
+      <span key={tag}>{tag}</span>
+    ))}
+  </div>
+);
 
 const TeamPage: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const lang = toLang(i18n.language);
-
-  const stats = [
-    { value: '18', label: t('team_stats_deployments') },
-    { value: '42', label: t('team_stats_coverage') },
-    { value: '12', label: t('team_stats_partners') },
-  ];
 
   return (
     <div className="team-page">
       <section className="team-hero">
-        <p className="team-kicker">{t('team_kicker')}</p>
-        <h1>{t('team_page_title')}</h1>
-        <p className="team-subtitle">{t('team_page_subtitle')}</p>
-        <div className="team-stats">
-          {stats.map((stat) => (
-            <div className="team-stat" key={stat.label}>
-              <span className="team-stat-value">{stat.value}</span>
-              <span className="team-stat-label">{stat.label}</span>
-            </div>
-          ))}
-        </div>
+        <p className="team-kicker">{TEXT.kicker[lang]}</p>
+        <h1>{TEXT.title[lang]}</h1>
+        <p className="team-subtitle">{TEXT.intro[lang]}</p>
       </section>
 
       <section className="team-section">
-        <div className="team-section-header">
-          <h2>{TEAM_SECTION[lang].title}</h2>
-          <p>{TEAM_SECTION[lang].desc}</p>
+        <div className="team-section-header team-section-header--bar">
+          <h2>{TEXT.coreTitle[lang]}</h2>
+          <p>{TEXT.coreDesc[lang]}</p>
         </div>
-        <div className="team-grid team-grid--people">
-          {team.map((member) => (
+        <div className="team-grid team-grid--core">
+          {coreTeam.map((member) => (
             <article className="team-card" key={member.name}>
-              <div className="team-card-top">
-                <span className="team-avatar" aria-hidden="true">
-                  {initials(member.name)}
-                </span>
-                <div className="team-card-header">
-                  <h3>{member.name}</h3>
-                  <span>{member.role[lang]}</span>
-                </div>
+              <div className="team-card-header">
+                <h3>{member.name}</h3>
+                <span className="team-card-role">{member.role[lang]}</span>
               </div>
               <p className="team-card-focus">{member.focus[lang]}</p>
-              <div className="team-card-stack">
-                {member.tags.map((tag) => (
-                  <span key={`${member.name}-${tag}`}>{tag}</span>
-                ))}
+              <Tags tags={member.tags} />
+            </article>
+          ))}
+          <article className="team-card team-card--wide">
+            <div className="team-card-header">
+              <h3>{analystsCard.name}</h3>
+              <span className="team-card-role">{analystsCard.role[lang]}</span>
+              <p className="team-card-focus">{analystsCard.focus[lang]}</p>
+            </div>
+            <Tags tags={analystsCard.tags} />
+          </article>
+        </div>
+      </section>
+
+      <section className="team-section team-procurement">
+        <div className="team-procurement-about">
+          <h2>
+            <Map size={24} aria-hidden="true" />
+            {TEXT.procurementTitle[lang]}
+          </h2>
+          <p>{TEXT.procurementDesc[lang]}</p>
+        </div>
+        <div className="team-procurement-team">
+          <span className="team-procurement-badge">{TEXT.procurementTeam[lang]}</span>
+          {procurementTeam.map((member) => (
+            <article className="team-row" key={member.name}>
+              <div className="team-row-who">
+                <h3>{member.name}</h3>
+                <span>{member.role[lang]}</span>
+              </div>
+              <div className="team-row-what">
+                <p>{member.focus[lang]}</p>
+                <Tags tags={member.tags} />
               </div>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="team-values">
-        <div className="team-values-header">
-          <h2>{t('team_values_title')}</h2>
+      <section className="team-section">
+        <div className="team-section-header team-section-header--bar">
+          <h2>{TEXT.howTitle[lang]}</h2>
+          <p>{TEXT.howDesc[lang]}</p>
         </div>
-        <div className="team-values-grid">
-          <article className="team-value-card">
-            <Sparkles size={28} />
-            <h3>{t('team_values_delivery')}</h3>
-            <p>{t('team_values_delivery_desc')}</p>
-          </article>
-          <article className="team-value-card">
-            <ShieldCheck size={28} />
-            <h3>{t('team_values_support')}</h3>
-            <p>{t('team_values_support_desc')}</p>
-          </article>
-          <article className="team-value-card">
-            <Layers size={28} />
-            <h3>{t('team_values_research')}</h3>
-            <p>{t('team_values_research_desc')}</p>
-          </article>
+        <div className="team-how-grid">
+          {HOW_WE_WORK.map(({ Icon, title, text }) => (
+            <article className="team-how-card" key={title.ru}>
+              <span className="team-how-icon">
+                <Icon size={26} aria-hidden="true" />
+              </span>
+              <div>
+                <h3>{title[lang]}</h3>
+                <p>{text[lang]}</p>
+              </div>
+            </article>
+          ))}
         </div>
-      </section>
-
-      <section className="team-contact">
-        <div>
-          <h3>{t('team_contact_cta')}</h3>
-          <p>{t('team_contact_note')}</p>
-        </div>
-        <a
-          className="team-contact-button"
-          href="mailto:science@minedu.kz"
-          aria-label={`${t('team_contact_button')} science@minedu.kz`}
-        >
-          <Mail size={18} aria-hidden="true" />
-          <span>{t('team_contact_button')}</span>
-        </a>
       </section>
     </div>
   );

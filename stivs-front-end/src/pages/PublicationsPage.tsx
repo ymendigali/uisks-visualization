@@ -40,8 +40,9 @@ import { useAccess } from '../context/AccessContext';
 import { exportPdfReport } from '../utils/exportPdfReport';
 import { fromMultiValues, toMultiValues } from '../utils/multiValue';
 import Select from '../components/Select/Select';
-import { barGradient, barValueLabels } from '../utils/chartValueLabels';
+import { barValueLabels } from '../utils/chartValueLabels';
 import { shortenOrgName } from '../utils/orgNames';
+import TrlBlock from '../components/TrlBlock/TrlBlock';
 import OrganizationPublications from '../components/OrganizationPublications/OrganizationPublications';
 
 ChartJS.register(
@@ -528,30 +529,6 @@ const PublicationsPage: React.FC = () => {
     [],
   );
 
-  // A single series needs no legend: the card title names it.
-  const singleSeriesBarOptions = useMemo<ChartOptions<'bar'>>(
-    () => ({ ...yearlyBarOptions, plugins: { ...yearlyBarOptions.plugins, legend: { display: false } } }),
-    [yearlyBarOptions],
-  );
-
-  const implementationChartData = useMemo(
-    () => ({
-      labels: timeseriesLabels,
-      datasets: [
-        {
-          label: t('publications_chart_implementations_projects'),
-          data: timeseries.map((item) => item.implementations),
-          backgroundColor: barGradient('#7dd3fc', '#0284c7'),
-          hoverBackgroundColor: '#0369a1',
-          borderRadius: 8,
-          borderSkipped: false,
-          maxBarThickness: 56,
-        },
-      ],
-    }),
-    [t, timeseries, timeseriesLabels],
-  );
-
   const patentsChartData = useMemo(
     () => ({
       labels: timeseriesLabels,
@@ -585,7 +562,6 @@ const PublicationsPage: React.FC = () => {
   const totalApplicantPublications = topApplicants.reduce((sum, applicant) => sum + applicant.value, 0);
   const maxApplicantPublications = topApplicants.reduce((max, applicant) => Math.max(max, applicant.value), 0);
   const publicationsPeak = peakOf(timeseries, (item) => item.domestic + item.foreign);
-  const implementationsPeak = peakOf(timeseries, (item) => item.implementations);
   const isDataPending = !hasLoaded && isLoading;
   const isRefreshing = hasLoaded && isLoading;
   return (
@@ -949,46 +925,7 @@ const PublicationsPage: React.FC = () => {
               )}
             </article>
 
-            <article className="publications-chart-card chart-span-2">
-              <header>
-                <h3>
-                  {t('publications_chart_implementation')}
-                  <span className="publications-inline-help publications-inline-help--align-right">
-                    <button
-                      type="button"
-                      className="publications-inline-help-button"
-                      aria-label={t('publications_chart_implementation_help_aria')}
-                    >
-                      <CircleHelp size={14} />
-                    </button>
-                    <span className="publications-inline-help-tooltip" role="tooltip">
-                      <p><strong>{t('publications_chart_implementation_help_title')}</strong></p>
-                      <p>{t('publications_chart_implementation_help_p1')}</p>
-                      <p>{t('publications_chart_implementation_help_p2')}</p>
-                    </span>
-                  </span>
-                </h3>
-              </header>
-              <dl className="chart-kpis">
-                <div>
-                  <dt>{t('publications_chart_total')}</dt>
-                  <dd>{formatNumber(summary.implementations)}</dd>
-                </div>
-                {implementationsPeak && implementationsPeak.implementations > 0 && (
-                  <div>
-                    <dt>{t('publications_kpi_peak')}</dt>
-                    <dd>
-                      {implementationsPeak.year} <small>{formatNumber(Math.round(implementationsPeak.implementations))}</small>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-              <div className="chart-body">
-                <DownloadableChart dataset="publications-implementations">
-                  <Bar data={implementationChartData} options={singleSeriesBarOptions} plugins={[barValueLabels]} />
-                </DownloadableChart>
-              </div>
-            </article>
+            <TrlBlock query={analyticsQuery} />
           </section>
 
           <section className="publications-chart-grid">
