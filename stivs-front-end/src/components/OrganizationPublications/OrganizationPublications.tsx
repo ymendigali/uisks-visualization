@@ -108,7 +108,7 @@ const OrganizationPublications: React.FC<OrganizationPublicationsProps> = ({ sel
   );
 
   return (
-    <section className="publications-chart-card orgpub" aria-labelledby="orgpub-title">
+    <section className="orgpub" aria-labelledby="orgpub-title">
       <header className="orgpub-header">
         <div>
           <h3 id="orgpub-title">{t('orgpub_title')}</h3>
@@ -135,7 +135,7 @@ const OrganizationPublications: React.FC<OrganizationPublicationsProps> = ({ sel
       </dl>
 
       {!report ? (
-        <div className="publications-chart-empty">{t('publications_priority_loading')}</div>
+        <div className="orgpub-empty">{t('publications_priority_loading')}</div>
       ) : (
         <div className="orgpub-body">
           <div className="orgpub-regions">
@@ -187,7 +187,7 @@ const OrganizationPublications: React.FC<OrganizationPublicationsProps> = ({ sel
             </div>
 
             {rows.length === 0 ? (
-              <div className="publications-chart-empty">{t('orgpub_nothing_found')}</div>
+              <div className="orgpub-empty">{t('orgpub_nothing_found')}</div>
             ) : (
               <>
                 <div className="orgpub-table-scroll">

@@ -2,6 +2,23 @@
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
+  background: #ffffff;
+  border-radius: 26px;
+  padding: 1.75rem;
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.orgpub-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  border: 1px dashed rgba(148, 163, 184, 0.5);
+  border-radius: 16px;
 }
 
 .orgpub-header {

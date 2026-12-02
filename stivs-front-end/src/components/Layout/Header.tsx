@@ -47,7 +47,8 @@ const Header: React.FC = () => {
     { path: '/publications', label: t('publications_page_title') },
     { path: '/metrics', label: t('metrics_page_title') },
     { path: '/procurement', label: t('procurement_page_title') },
-    { path: '/assistant', label: t('llm_chat_nav_label') },
+    // «AI-справки» is hidden for now; to bring it back, restore this item and the route in App.tsx:
+    // { path: '/assistant', label: t('llm_chat_nav_label') },
   ], [t]);
 
   const changeLanguage = (lng: string) => {

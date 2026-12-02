@@ -434,6 +434,13 @@ export interface OrganizationPublicationRegion {
   articles: number;
   citations: number;
   authors: number;
+  // Region-level indicators for the standardized indices. They are not in the current
+  // «Организации Публикации цитир» file yet, so the API leaves them out (or null) until they are.
+  citedShare?: number | null; // B2: share of articles with ≥1 citation, 0–1
+  medianHIndex?: number | null; // B3: median h-index of the region's authors
+  top10Share?: number | null; // C1: share of publications by the region's top-10 authors, 0–1
+  activeAuthors?: number | null; // C2: authors with ≥ N articles over the period
+  interregionalShare?: number | null; // D3: share of articles with co-authors from other regions, 0–1
 }
 
 export interface OrganizationPublicationsReport {

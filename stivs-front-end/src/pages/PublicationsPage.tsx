@@ -43,7 +43,6 @@ import Select from '../components/Select/Select';
 import { barValueLabels } from '../utils/chartValueLabels';
 import { shortenOrgName } from '../utils/orgNames';
 import TrlBlock from '../components/TrlBlock/TrlBlock';
-import OrganizationPublications from '../components/OrganizationPublications/OrganizationPublications';
 
 ChartJS.register(
   CategoryScale,
@@ -974,13 +973,6 @@ const PublicationsPage: React.FC = () => {
               </div>
             </article>
           </section>
-
-          <OrganizationPublications
-            selectedRegion={selectedRegionId !== 'national' ? selectedRegion?.name ?? null : null}
-            onSelectRegion={(name) =>
-              setSelectedRegionId((regions.find((region) => region.name === name)?.id ?? 'national') as RegionId)
-            }
-          />
         </div>
       </section>
       </>

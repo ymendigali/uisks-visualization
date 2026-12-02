@@ -1,0 +1,329 @@
+.rindex {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  background: #ffffff;
+  border-radius: 26px;
+  padding: 1.75rem;
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.rindex-header h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #0f172a;
+}
+
+.rindex-kicker {
+  margin: 0 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #2563eb;
+}
+
+.rindex-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: #64748b;
+}
+
+.rindex-empty {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  border: 1px dashed rgba(148, 163, 184, 0.5);
+  border-radius: 16px;
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
+.rindex-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.rindex-chart {
+  position: relative;
+  height: 460px;
+}
+
+.rindex-size-hint {
+  margin: 0.4rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+/* --- Side panel --- */
+
+.rindex-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.rindex-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.rindex-scope strong {
+  font-size: 1.05rem;
+  color: #0f172a;
+}
+
+.rindex-scope span {
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.rindex-scope button {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1d4ed8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rindex-scope button:hover {
+  background: #eff6ff;
+}
+
+.rindex-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.rindex-card {
+  padding: 0.8rem 0.95rem;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.rindex-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.rindex-card-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: help;
+}
+
+.rindex-card code,
+.rindex-inputs code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.rindex-card-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.rindex-card-value strong {
+  font-size: 1.45rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rindex-card-value span {
+  font-size: 0.8rem;
+  color: #475569;
+  text-align: right;
+}
+
+.rindex-card-value .is-up {
+  color: #15803d;
+}
+
+.rindex-card-value .is-down {
+  color: #b91c1c;
+}
+
+.rindex-card-missing {
+  margin: 0.35rem 0 0;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+/* Diverging bar: the centre is the average region (z = 0). */
+.rindex-bar {
+  position: relative;
+  height: 6px;
+  margin-top: 0.45rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+
+.rindex-bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: #94a3b8;
+}
+
+.rindex-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+}
+
+.rindex-bar .is-up {
+  background: #22c55e;
+}
+
+.rindex-bar .is-down {
+  background: #ef4444;
+}
+
+/* --- Source indicators --- */
+
+.rindex-inputs h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.rindex-inputs h4 span {
+  font-weight: 500;
+  color: #64748b;
+}
+
+.rindex-inputs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rindex-inputs li {
+  display: grid;
+  grid-template-columns: 2.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.38rem 0;
+  border-bottom: 1px solid #eef2f7;
+  font-size: 0.84rem;
+}
+
+.rindex-inputs li:last-child {
+  border-bottom: none;
+}
+
+.rindex-input-name {
+  color: #334155;
+}
+
+.rindex-input-value {
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rindex-input-pending {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.rindex-inputs li.is-missing .rindex-input-name,
+.rindex-inputs li.is-missing code {
+  color: #94a3b8;
+}
+
+.rindex-flag {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.rindex-flag.is-risk {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.rindex-flag.is-ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+/* --- Notes --- */
+
+.rindex-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rindex-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.rindex-note.is-warning {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.rindex-note svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 1100px) {
+  .rindex-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .rindex {
+    padding: 1.1rem;
+  }
+
+  .rindex-chart {
+    height: 360px;
+  }
+}

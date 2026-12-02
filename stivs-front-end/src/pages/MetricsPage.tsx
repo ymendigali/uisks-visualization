@@ -29,6 +29,8 @@ import {
 import { formatNumber } from '../utils/metrics';
 import './MetricsPage.css';
 import Select from '../components/Select/Select';
+import RegionIndices from '../components/RegionIndices/RegionIndices';
+import OrganizationPublications from '../components/OrganizationPublications/OrganizationPublications';
 
 ChartJS.register(LinearScale, PointElement, Tooltip, Legend);
 
@@ -172,15 +174,9 @@ const formatPercent = (value: number, digits = 0): string => {
   return `${(value * 100).toFixed(digits)}%`;
 };
 
-const normalizeIndex = (value: number, bounds: { min: number; max: number }): number => {
-  const { min, max } = bounds;
-  const range = max - min || 1;
-  return ((value - min) / range) * 100;
-};
-
 const MetricsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { selectedRegionId, setSelectedRegionId } = useLocalRegionSelection();
+  const { selectedRegionId, setSelectedRegionId, selectedRegion, regions } = useLocalRegionSelection();
 
   const [xMetric, setXMetric] = useState<XAxisMetric>('perOrg');
   const [yMetric, setYMetric] = useState<YAxisMetric>('citations');
@@ -532,39 +528,13 @@ const MetricsPage: React.FC = () => {
     [kpiSource, t],
   );
 
-  const indexSource = selectedProfile
-    ? {
-        activity: selectedProfile.activityIndex,
-        influence: selectedProfile.influenceIndex,
-        stability: selectedProfile.stabilityIndex,
-      }
-    : dataset.indexAverages;
-
-  const indexCards = useMemo(
-    () => [
-      {
-        key: 'activity',
-        label: t('metrics_index_activity'),
-        description: t('metrics_index_activity_description'),
-        value: indexSource.activity,
-        bounds: dataset.indexBounds.activity,
-      },
-      {
-        key: 'influence',
-        label: t('metrics_index_influence'),
-        description: t('metrics_index_influence_description'),
-        value: indexSource.influence,
-        bounds: dataset.indexBounds.influence,
-      },
-      {
-        key: 'stability',
-        label: t('metrics_index_stability'),
-        description: t('metrics_index_stability_description'),
-        value: indexSource.stability,
-        bounds: dataset.indexBounds.stability,
-      },
-    ],
-    [dataset, indexSource.activity, indexSource.influence, indexSource.stability, t],
+  // The indices and organization blocks address regions by their canonical name ("Город Алматы").
+  const selectedRegionName = selectedRegionId !== 'national' ? selectedRegion?.name ?? null : null;
+  const handleSelectRegionName = useCallback(
+    (name: string | null) => {
+      setSelectedRegionId((regions.find((region) => region.name === name)?.id ?? 'national') as RegionId);
+    },
+    [regions, setSelectedRegionId],
   );
 
   const handleResetSelection = useCallback(() => {
@@ -794,45 +764,11 @@ const MetricsPage: React.FC = () => {
             ))}
           </div>
         </section>
-        <section className="metrics-index-panel">
-          <header className="metrics-card-header">
-            <div>
-              <p className="metrics-card-kicker">{t('metrics_index_hint')}</p>
-              <h3>{t('metrics_index_title')}</h3>
-            </div>
-          </header>
-          <div className="metrics-index-list">
-            {indexCards.map((indexCard) => (
-              <article key={indexCard.key} className="metrics-index-card">
-                <div className="metrics-index-labels">
-                  <div className="metrics-index-label-main">
-                    <span>{indexCard.label}</span>
-                    <div className="metrics-inline-help">
-                      <button
-                        type="button"
-                        className="metrics-inline-help-button"
-                        aria-label={t('metrics_index_help_aria', { label: indexCard.label })}
-                      >
-                        <CircleHelp size={14} />
-                      </button>
-                      <div className="metrics-inline-help-tooltip" role="tooltip">
-                        <p>{indexCard.description}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <strong>{indexCard.value.toFixed(2)}</strong>
-                </div>
-                <div className="metrics-index-bar">
-                  <div
-                    className="metrics-index-bar-fill"
-                    style={{ width: `${normalizeIndex(indexCard.value, indexCard.bounds).toFixed(0)}%` }}
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
       </div>
+
+      <RegionIndices selectedRegion={selectedRegionName} onSelectRegion={handleSelectRegionName} />
+
+      <OrganizationPublications selectedRegion={selectedRegionName} onSelectRegion={handleSelectRegionName} />
     </div>
   );
 };
