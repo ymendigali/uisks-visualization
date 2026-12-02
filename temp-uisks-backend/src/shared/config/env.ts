@@ -21,6 +21,7 @@ const envSchema = z.object({
   USERS_EMPLOYEES_TABLE: z.string().default("employees"),
   USERS_PROJECT_RESULTS_TABLE: z.string().default("project_results"),
   USERS_ORG_PUBLICATIONS_TABLE: z.string().default("organization_publications"),
+  USERS_ORG_AUTHORS_TABLE: z.string().default("organization_authors"),
   JWT_SECRET: z.string(),
   JWT_EXPIRES_IN: z.string().default("1d"),
   SQL_EXAMPLE_BASE: z.string().default("sql_example")

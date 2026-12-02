@@ -27,7 +27,9 @@ export const INDICATORS: IndicatorDef[] = [
   { key: 'A2', index: 'activity', format: 'decimal', value: (r) => ratio(r.articles, r.organizations) },
   { key: 'B1', index: 'influence', format: 'decimal', value: (r) => ratio(r.citations, r.articles) },
   { key: 'B2', index: 'influence', format: 'percent', value: (r) => optional(r.citedShare) },
-  { key: 'B3', index: 'influence', format: 'decimal', value: (r) => optional(r.medianHIndex) },
+  // B3 uses the mean h-index: the median is 0 in every region (≈70% of authors have h = 0),
+  // so it would not tell regions apart.
+  { key: 'B3', index: 'influence', format: 'decimal', value: (r) => optional(r.meanHIndex) },
   { key: 'C1', index: 'stability', format: 'percent', inverse: true, value: (r) => optional(r.top10Share) },
   { key: 'C2', index: 'stability', format: 'number', value: (r) => optional(r.activeAuthors) },
   { key: 'D3', index: 'stability', format: 'percent', value: (r) => optional(r.interregionalShare) },

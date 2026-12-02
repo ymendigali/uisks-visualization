@@ -434,17 +434,21 @@ export interface OrganizationPublicationRegion {
   articles: number;
   citations: number;
   authors: number;
-  // Region-level indicators for the standardized indices. They are not in the current
-  // «Организации Публикации цитир» file yet, so the API leaves them out (or null) until they are.
+  // Region-level indicators for the standardized indices, from the authors sheet of
+  // «Организации Публикации цитир» (null when it has not been imported). B2 and D3 need
+  // article-level data that the file does not have yet.
+  authorsInBase?: number | null; // authors listed for the region
+  medianHIndex?: number | null;
+  meanHIndex?: number | null; // B3 (see regionIndices.ts for why the mean)
+  top10Share?: number | null; // C1: articles of the top-10 authors / articles of all the region's authors, 0–1
+  activeAuthors?: number | null; // C2: authors with ≥ activeMinArticles articles over the period
   citedShare?: number | null; // B2: share of articles with ≥1 citation, 0–1
-  medianHIndex?: number | null; // B3: median h-index of the region's authors
-  top10Share?: number | null; // C1: share of publications by the region's top-10 authors, 0–1
-  activeAuthors?: number | null; // C2: authors with ≥ N articles over the period
   interregionalShare?: number | null; // D3: share of articles with co-authors from other regions, 0–1
 }
 
 export interface OrganizationPublicationsReport {
   period: string;
+  activeMinArticles?: number; // C2 threshold: an author with at least this many articles is active
   totals: { organizations: number; articles: number; citations: number; authors: number };
   regions: OrganizationPublicationRegion[];
   items: OrganizationPublication[];

@@ -42,7 +42,7 @@ const formatSigned = (value: number, lang: Lang) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatDecimal(Math.abs(value), lang)}`;
 
 const regionName = (region: OrganizationPublicationRegion, lang: Lang) =>
-  lang === 'kk' ? region.regionKk : lang === 'en' ? region.regionEn : region.regionRu;
+  lang === 'kk' ? region.regionKk : lang === 'en' ? region.regionEn : region.region; // Russian: the map's name ("Улытауская область"), not the file's ("Область Улытау")
 
 // Short label for the chart: "Карагандинская область" -> "Карагандинская обл.", "г. Алматы" -> "Алматы".
 const shortName = (name: string) =>
@@ -200,8 +200,7 @@ const RegionIndices: React.FC<RegionIndicesProps> = ({ selectedRegion, onSelectR
         ctx.textBaseline = 'middle';
         candidates.forEach(({ x, y, point, selected }) => {
           ctx.font = `${selected ? 700 : 600} 11px Inter, "Segoe UI", sans-serif`;
-          // Russian names come from the map's list ("Улытауская область"), not the file's own spelling.
-          const label = shortName(lang === 'ru' ? point.row.region.region : regionName(point.row.region, lang));
+          const label = shortName(regionName(point.row.region, lang));
           const width = ctx.measureText(label).width;
           const gap = point.radius + 4;
           const sides = [
@@ -228,7 +227,8 @@ const RegionIndices: React.FC<RegionIndicesProps> = ({ selectedRegion, onSelectR
       const min = Math.min(0, ...values);
       const max = Math.max(0, ...values);
       const margin = (max - min) * 0.12 || 1;
-      return { min: Math.floor((min - margin) * 2) / 2, max: Math.ceil((max + margin) * 2) / 2 };
+      // Whole-number bounds, so the axis has no stray "4,5" / "−3,5" end ticks.
+      return { min: Math.floor(min - margin), max: Math.ceil(max + margin) };
     };
     const xBounds = pad(rows.map((row) => row.indices.activity ?? 0));
     const yBounds = pad(rows.map((row) => row.indices.influence ?? 0));
@@ -299,6 +299,16 @@ const RegionIndices: React.FC<RegionIndicesProps> = ({ selectedRegion, onSelectR
     if (def.key === 'A1') return report.totals.articles;
     if (def.key === 'A2') return report.totals.organizations ? report.totals.articles / report.totals.organizations : null;
     if (def.key === 'B1') return report.totals.articles ? report.totals.citations / report.totals.articles : null;
+    // Country mean h-index = region means weighted by their number of authors; active authors add up.
+    // C1 (a region's top-10 share) has no meaningful country value.
+    const withAuthors = report.regions.filter((region) => region.authorsInBase && region.meanHIndex != null);
+    const authorCount = withAuthors.reduce((sum, region) => sum + region.authorsInBase!, 0);
+    if (def.key === 'B3' && authorCount) {
+      return withAuthors.reduce((sum, region) => sum + region.meanHIndex! * region.authorsInBase!, 0) / authorCount;
+    }
+    if (def.key === 'C2' && report.regions.some((region) => region.activeAuthors != null)) {
+      return report.regions.reduce((sum, region) => sum + (region.activeAuthors ?? 0), 0);
+    }
     return null;
   };
 
@@ -399,7 +409,7 @@ const RegionIndices: React.FC<RegionIndicesProps> = ({ selectedRegion, onSelectR
                 return (
                   <li key={def.key} className={isAvailable ? undefined : 'is-missing'}>
                     <code>{def.key}</code>
-                    <span className="rindex-input-name">{t(`rindex_ind_${def.key}`)}</span>
+                    <span className="rindex-input-name">{t(`rindex_ind_${def.key}`, { n: report.activeMinArticles ?? 3 })}</span>
                     {isAvailable || value !== null ? (
                       <span className="rindex-input-value">
                         {formatIndicator(def, value)}

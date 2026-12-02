@@ -26,10 +26,20 @@ export interface OrganizationPublicationRegion {
   articles: number;
   citations: number;
   authors: number;
+  // From the authors sheet (null when it has not been imported). Used by the regional indices.
+  authorsInBase: number | null; // authors listed for the region
+  medianHIndex: number | null;
+  meanHIndex: number | null;
+  top10Share: number | null; // C1: articles of the region's 10 most productive authors / articles of all its authors
+  activeAuthors: number | null; // C2: authors with at least ACTIVE_MIN_ARTICLES articles over the period
 }
+
+// An author is "active" (C2) with at least this many articles over the period.
+export const ACTIVE_MIN_ARTICLES = 3;
 
 export interface OrganizationPublicationsReport {
   period: string;
+  activeMinArticles: number;
   totals: { organizations: number; articles: number; citations: number; authors: number };
   regions: OrganizationPublicationRegion[];
   items: OrganizationPublication[];
@@ -50,8 +60,18 @@ type Row = {
   period: string | null;
 };
 
+type AuthorStatsRow = {
+  region: string;
+  authors: string;
+  median_h: string | null;
+  mean_h: string | null;
+  top10_share: string | null;
+  active: string;
+};
+
 const EMPTY: OrganizationPublicationsReport = {
   period: "",
+  activeMinArticles: ACTIVE_MIN_ARTICLES,
   totals: { organizations: 0, articles: 0, citations: 0, authors: 0 },
   regions: [],
   items: []
@@ -60,16 +80,49 @@ const EMPTY: OrganizationPublicationsReport = {
 export class PostgresOrganizationPublicationRepository {
   private readonly table: string;
 
+  private readonly authorsTable: string;
+
   private readonly cache = new TtlCache<OrganizationPublicationsReport>(CATALOG_CACHE_TTL_MS);
 
   constructor(
     private readonly pool: Pool,
-    tableName: string
+    tableName: string,
+    authorsTableName: string
   ) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tableName)) {
       throw new Error("USERS_ORG_PUBLICATIONS_TABLE contains unsupported characters");
     }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(authorsTableName)) {
+      throw new Error("USERS_ORG_AUTHORS_TABLE contains unsupported characters");
+    }
     this.table = `"${tableName}"`;
+    this.authorsTable = `"${authorsTableName}"`;
+  }
+
+  // Per-region author statistics, or an empty map when the authors table does not exist yet.
+  private async loadAuthorStats(): Promise<Map<string, AuthorStatsRow>> {
+    const exists = await this.pool.query<{ name: string | null }>("SELECT to_regclass($1) AS name", [this.authorsTable]);
+    if (!exists.rows[0]?.name) {
+      return new Map();
+    }
+    const result = await this.pool.query<AuthorStatsRow>(
+      `WITH ranked AS (
+         SELECT region, articles, h_index,
+                ROW_NUMBER() OVER (PARTITION BY region ORDER BY articles DESC) AS place
+         FROM ${this.authorsTable}
+         WHERE region IS NOT NULL
+       )
+       SELECT region,
+              COUNT(*) AS authors,
+              PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY h_index) AS median_h,
+              AVG(h_index) AS mean_h,
+              SUM(articles) FILTER (WHERE place <= 10)::numeric / NULLIF(SUM(articles), 0) AS top10_share,
+              COUNT(*) FILTER (WHERE articles >= $1) AS active
+       FROM ranked
+       GROUP BY region`,
+      [ACTIVE_MIN_ARTICLES]
+    );
+    return new Map(result.rows.map((row) => [row.region, row]));
   }
 
   // Cached: the table only changes on Excel imports.
@@ -114,7 +167,12 @@ export class PostgresOrganizationPublicationRepository {
         organizations: 0,
         articles: 0,
         citations: 0,
-        authors: 0
+        authors: 0,
+        authorsInBase: null,
+        medianHIndex: null,
+        meanHIndex: null,
+        top10Share: null,
+        activeAuthors: null
       };
       current.organizations += 1;
       current.articles += item.articles;
@@ -123,8 +181,21 @@ export class PostgresOrganizationPublicationRepository {
       regions.set(item.region, current);
     }
 
+    const authorStats = await this.loadAuthorStats();
+    const toNumber = (value: string | null) => (value === null ? null : Number(value));
+    for (const region of regions.values()) {
+      const stats = authorStats.get(region.region);
+      if (!stats) continue;
+      region.authorsInBase = Number(stats.authors);
+      region.medianHIndex = toNumber(stats.median_h);
+      region.meanHIndex = toNumber(stats.mean_h);
+      region.top10Share = toNumber(stats.top10_share);
+      region.activeAuthors = Number(stats.active);
+    }
+
     return {
       period: result.rows[0]?.period ?? "",
+      activeMinArticles: ACTIVE_MIN_ARTICLES,
       totals: {
         organizations: items.length,
         articles: items.reduce((sum, item) => sum + item.articles, 0),

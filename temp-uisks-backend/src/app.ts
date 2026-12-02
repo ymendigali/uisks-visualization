@@ -61,7 +61,7 @@ export const buildApp = (): express.Express => {
   const projectRepository = new PostgresProjectRepository(usersDbPool, env.USERS_PROJECTS_TABLE);
   const employeeRepository = new PostgresEmployeeRepository(usersDbPool, env.USERS_EMPLOYEES_TABLE);
   const projectResultRepository = new PostgresProjectResultRepository(usersDbPool, env.USERS_PROJECT_RESULTS_TABLE);
-  const organizationPublicationRepository = new PostgresOrganizationPublicationRepository(usersDbPool, env.USERS_ORG_PUBLICATIONS_TABLE);
+  const organizationPublicationRepository = new PostgresOrganizationPublicationRepository(usersDbPool, env.USERS_ORG_PUBLICATIONS_TABLE, env.USERS_ORG_AUTHORS_TABLE);
 
   const projectService = new ProjectService(projectRepository);
   const employeeService = new EmployeeService(employeeRepository);
